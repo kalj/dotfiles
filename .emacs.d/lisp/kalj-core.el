@@ -110,9 +110,6 @@
 ;; Always flash for parens
 (show-paren-mode 1)
 
-;; provide an error trace if loading .emacs fails
-(setq debug-on-error t)
-
 ;; Show unfinished keystrokes early
 (setq echo-keystrokes 0.1)
 
