@@ -6,6 +6,8 @@
 ;; email (mu4e)
 ;;-----------------------------------------------------------------------------
 
+(require 'cl-lib)
+
 ;; get mail addresses
 (defvar email-addresses (split-string (with-temp-buffer (insert-file-contents "~/.email_addresses")
                                                         (buffer-string))))
@@ -14,14 +16,51 @@
 (defun kalj/get-email (key)
   (kalj/get-match key email-addresses))
 
-(setq kalj-mail-address (kalj/get-email "kalj"))
-(setq hpc-mail-address (kalj/get-email "hpc"))
-(setq ubertek-mail-address (kalj/get-email "ubertek"))
-(setq gmail-mail-address (kalj/get-email "k.*gmail"))
-(setq qgmail-mail-address (kalj/get-email "q.*gmail"))
+(defvar kalj-mail-address (kalj/get-email "kalj"))
+(defvar hpc-mail-address (kalj/get-email "hpc"))
+(defvar ubertek-mail-address (kalj/get-email "ubertek"))
+(defvar gmail-mail-address (kalj/get-email "k.*gmail"))
+(defvar qgmail-mail-address (kalj/get-email "q.*gmail"))
 
 ;; set main mail address
 (setq user-mail-address gmail-mail-address)
+
+(defvar kalj/mail-inboxes
+  '("/main/INBOX" "/ubertek/INBOX" "/hpc/INBOX" "/gmail/INBOX" "/gmail2/INBOX")
+  "Inboxes shown by the \"All inboxes\" bookmark.")
+
+(defvar kalj/mail-spam-and-trash
+  '("/gmail/[Gmail].Spam" "/gmail2/[Gmail].Spam" "/hpc/Spam"
+    "/gmail/[Gmail].Trash" "/gmail2/[Gmail].Trash"
+    "/main/INBOX.Trash" "/hpc/Trash" "/ubertek/INBOX.Trash")
+  "Folders left out of the \"Unread messages\" bookmark.")
+
+(defun kalj/maildir-query (maildirs)
+  "Return a mu query matching any of MAILDIRS."
+  (mapconcat (lambda (m) (concat "maildir:" m)) maildirs " OR "))
+
+(cl-defun kalj/mu4e-make-context (name address &key sent drafts trash smtp-server
+                                       (smtp-stream 'starttls) (smtp-port 587))
+  "Make a mu4e context NAME for ADDRESS.
+SENT, DRAFTS and TRASH are maildir paths.  SMTP-SERVER, SMTP-STREAM
+and SMTP-PORT describe the server used to send mail."
+  (make-mu4e-context
+   :name name
+   :enter-func (lambda () (mu4e-message (concat "Entering context " name)))
+   :leave-func (lambda () (mu4e-message (concat "Leaving context " name)))
+   :match-func (lambda (msg)
+                 (when msg
+                   (mu4e-message-contact-field-matches
+                    msg '(:from :to :cc :bcc) address)))
+   :vars `((user-mail-address . ,address)
+           (mu4e-sent-folder . ,sent)
+           (mu4e-drafts-folder . ,drafts)
+           (mu4e-trash-folder . ,trash)
+           (smtpmail-smtp-user . ,address)
+           (smtpmail-smtp-server . ,smtp-server)
+           (smtpmail-stream-type . ,smtp-stream)
+           (smtpmail-smtp-service . ,smtp-port)
+           (mu4e-user-mail-address-list . (,address)))))
 
 (use-package mu4e
   :ensure nil
@@ -50,11 +89,13 @@
           (:subject))
 
         mu4e-bookmarks
-        '(( :name  "Unread messages (excl. spam & trash)"
-                   :query "flag:unread AND NOT ( maildir:/gmail/[Gmail].Spam OR maildir:/gmail2/[Gmail].Spam OR maildir:/hpc/Spam OR maildir:/gmail/[Gmail].Trash OR maildir:/gmail2/[Gmail].Trash OR maildir:/main/INBOX.Trash OR maildir:/hpc/Trash OR maildir:/ubertek/INBOX.Trash )"
+        `(( :name  "Unread messages (excl. spam & trash)"
+                   :query ,(concat "flag:unread AND NOT ( "
+                                   (kalj/maildir-query kalj/mail-spam-and-trash)
+                                   " )")
                    :key ?u)
           ( :name "All inboxes"
-                  :query "maildir:/main/INBOX OR maildir:/ubertek/INBOX OR maildir:/hpc/INBOX OR maildir:/gmail/INBOX OR maildir:/gmail2/INBOX"
+                  :query ,(kalj/maildir-query kalj/mail-inboxes)
                   :key ?i)
           ( :name "Today's messages"
                   :query "date:today..now"
@@ -72,97 +113,33 @@
         )
   (setq mu4e-contexts
         (list
-         (make-mu4e-context
-          :name "main"
-          :enter-func (lambda () (mu4e-message "Entering context main"))
-          :leave-func (lambda () (mu4e-message "Leaving context main"))
-          :match-func `(lambda (msg)
-                        (when msg
-                          (mu4e-message-contact-field-matches
-                           msg '(:from :to :cc :bcc) ,kalj-mail-address)))
-          :vars `((user-mail-address . ,kalj-mail-address)
-                  (mu4e-sent-folder . "/main/INBOX.Sent")
-                  (mu4e-drafts-folder . "/main/INBOX.Drafts")
-                  (mu4e-trash-folder . "/main/INBOX.Trash")
-                  (smtpmail-smtp-user . ,kalj-mail-address)
-                  (smtpmail-smtp-server . "mailcluster.loopia.se")
-                  (smtpmail-stream-type . starttls)
-                  (smtpmail-smtp-service . 587)
-                  (mu4e-user-mail-address-list . (,kalj-mail-address))
-                  ))
-         (make-mu4e-context
-          :name "ubertek"
-          :enter-func (lambda () (mu4e-message "Entering context ubertek"))
-          :leave-func (lambda () (mu4e-message "Leaving context ubertek"))
-          :match-func `(lambda (msg)
-                        (when msg
-                          (mu4e-message-contact-field-matches
-                           msg '(:from :to :cc :bcc) ,ubertek-mail-address)))
-          :vars `((user-mail-address . ,ubertek-mail-address)
-                  (mu4e-sent-folder . "/ubertek/INBOX.Sent")
-                  (mu4e-drafts-folder . "/ubertek/INBOX.Drafts")
-                  (mu4e-trash-folder . "/ubertek/INBOX.Trash")
-                  (smtpmail-smtp-user . ,ubertek-mail-address)
-                  (smtpmail-smtp-server . "mailcluster.loopia.se")
-                  (smtpmail-stream-type . starttls)
-                  (smtpmail-smtp-service . 587)
-                  (mu4e-user-mail-address-list . (,ubertek-mail-address))
-                  ))
-         (make-mu4e-context
-          :name "hpc"
-          :enter-func (lambda () (mu4e-message "Entering context hpc"))
-          :leave-func (lambda () (mu4e-message "Leaving context hpc"))
-          :match-func (lambda (msg)
-                        (when msg
-                          (mu4e-message-contact-field-matches
-                           msg '(:from :to :cc :bcc) hpc-mail-address)))
-          :vars `((user-mail-address . ,hpc-mail-address)
-                  (mu4e-sent-folder . "/hpc/Sent")
-                  (mu4e-drafts-folder . "/hpc/Drafts")
-                  (mu4e-trash-folder . "/hpc/Trash")
-                  (smtpmail-smtp-user . ,hpc-mail-address)
-                  (smtpmail-smtp-server . "smtp01.binero.se")
-                  (smtpmail-stream-type . ssl)
-                  (smtpmail-smtp-service . 465)
-                  (mu4e-user-mail-address-list . (,hpc-mail-address))
-                  ))
-         (make-mu4e-context
-          :name "gmail"
-          :enter-func (lambda () (mu4e-message "Entering context gmail"))
-          :leave-func (lambda () (mu4e-message "Leaving context gmail"))
-          :match-func `(lambda (msg)
-                        (when msg
-                          (mu4e-message-contact-field-matches
-                           msg '(:from :to :cc :bcc) ,gmail-mail-address)))
-          :vars `((user-mail-address . ,gmail-mail-address)
-                  (mu4e-sent-folder . "/gmail/[Gmail].Sent Mail")
-                  (mu4e-drafts-folder . "/gmail/[Gmail].Drafts")
-                  (mu4e-trash-folder . "/gmail/[Gmail].Trash")
-                  (smtpmail-smtp-user . ,gmail-mail-address)
-                  (smtpmail-smtp-server . "smtp.gmail.com")
-                  (smtpmail-stream-type . starttls)
-                  (smtpmail-smtp-service . 587)
-                  (mu4e-user-mail-address-list . (,gmail-mail-address))
-                  ))
-         (make-mu4e-context
-          :name "qgmail"
-          :enter-func (lambda () (mu4e-message "Entering context qgmail"))
-          :leave-func (lambda () (mu4e-message "Leaving context qgmail"))
-          :match-func `(lambda (msg)
-                        (when msg
-                          (mu4e-message-contact-field-matches
-                           msg '(:from :to :cc :bcc) ,qgmail-mail-address)))
-          :vars `((user-mail-address . ,qgmail-mail-address)
-                  (mu4e-sent-folder . "/gmail2/[Gmail].Sent Mail")
-                  (mu4e-drafts-folder . "/gmail2/[Gmail].Drafts")
-                  (mu4e-trash-folder . "/gmail2/[Gmail].Trash")
-                  (smtpmail-smtp-user . ,qgmail-mail-address)
-                  (smtpmail-smtp-server . "smtp.gmail.com")
-                  (smtpmail-stream-type . starttls)
-                  (smtpmail-smtp-service . 587)
-                  (mu4e-user-mail-address-list . (,qgmail-mail-address))
-                  ))
-        ))
+         (kalj/mu4e-make-context "main" kalj-mail-address
+                                 :sent "/main/INBOX.Sent"
+                                 :drafts "/main/INBOX.Drafts"
+                                 :trash "/main/INBOX.Trash"
+                                 :smtp-server "mailcluster.loopia.se")
+         (kalj/mu4e-make-context "ubertek" ubertek-mail-address
+                                 :sent "/ubertek/INBOX.Sent"
+                                 :drafts "/ubertek/INBOX.Drafts"
+                                 :trash "/ubertek/INBOX.Trash"
+                                 :smtp-server "mailcluster.loopia.se")
+         (kalj/mu4e-make-context "hpc" hpc-mail-address
+                                 :sent "/hpc/Sent"
+                                 :drafts "/hpc/Drafts"
+                                 :trash "/hpc/Trash"
+                                 :smtp-server "smtp01.binero.se"
+                                 :smtp-stream 'ssl
+                                 :smtp-port 465)
+         (kalj/mu4e-make-context "gmail" gmail-mail-address
+                                 :sent "/gmail/[Gmail].Sent Mail"
+                                 :drafts "/gmail/[Gmail].Drafts"
+                                 :trash "/gmail/[Gmail].Trash"
+                                 :smtp-server "smtp.gmail.com")
+         (kalj/mu4e-make-context "qgmail" qgmail-mail-address
+                                 :sent "/gmail2/[Gmail].Sent Mail"
+                                 :drafts "/gmail2/[Gmail].Drafts"
+                                 :trash "/gmail2/[Gmail].Trash"
+                                 :smtp-server "smtp.gmail.com")))
   (defun mu4e-message-contact-field-matches-me-current (msg cfield)
     (cl-find-if (lambda (cell) (mu4e-current-personal-address-p (cdr cell)))
                 (mu4e-message-field msg cfield)))
