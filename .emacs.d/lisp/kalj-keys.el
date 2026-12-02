@@ -38,35 +38,33 @@
 ;; replace ispell-word by interactive ispell
 (global-set-key (kbd "M-$") 'ispell)
 
-(when (> emacs-major-version 21)
-  ;; Improve the comment-dwim command. Partially with help from here:
-  ;; http://www.emacswiki.org/emacs/CommentingCode
-  (defun toggle-comment-line()
-    "Toggles the commentation of the current line."
-    (interactive "*")
-    (comment-or-uncomment-region (line-beginning-position)
-                                 (line-end-position)))
-  (defun my-comment-dwim (&optional arg)
-    "Improvement of the comment-dwim command.
+;; Improve the comment-dwim command. Partially with help from here:
+;; http://www.emacswiki.org/emacs/CommentingCode
+(defun toggle-comment-line()
+  "Toggles the commentation of the current line."
+  (interactive "*")
+  (comment-or-uncomment-region (line-beginning-position)
+                               (line-end-position)))
+(defun my-comment-dwim (&optional arg)
+  "Improvement of the comment-dwim command.
 If no region is selected and current line is not blank then run
 `toggle-comment-line' of current line, otherwise run
 `comment-dwim'. Replaces default behaviour of comment-dwim, which
 then inserts a comment at the end of the line."
-    (interactive "*P")
-    (comment-normalize-vars)
-    (if (and (not (region-active-p))
-             (not (save-excursion (forward-line 0) (looking-at "^[ \t]*$"))))
-        (toggle-comment-line)
-      (comment-dwim arg)))
+  (interactive "*P")
+  (comment-normalize-vars)
+  (if (and (not (region-active-p))
+           (not (save-excursion (forward-line 0) (looking-at "^[ \t]*$"))))
+      (toggle-comment-line)
+    (comment-dwim arg)))
 
-  (defun my-comment-dwim-keep-mark (&optional arg)
-    (interactive "*P")
-    (my-comment-dwim arg)
-    (setq deactivate-mark nil))
+(defun my-comment-dwim-keep-mark (&optional arg)
+  (interactive "*P")
+  (my-comment-dwim arg)
+  (setq deactivate-mark nil))
 
-  (global-set-key "\M-;" 'my-comment-dwim)
-  (global-set-key "\M-:" 'my-comment-dwim-keep-mark)
-  )
+(global-set-key "\M-;" 'my-comment-dwim)
+(global-set-key "\M-:" 'my-comment-dwim-keep-mark)
 
 (defun kill-ring-save-keep-mark(beg end)
   (interactive "r")

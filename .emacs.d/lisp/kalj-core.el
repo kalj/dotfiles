@@ -57,9 +57,6 @@
   (set-cursor-color "black")
   )
 
-;; activate highlighting of selection
-(setq transient-mark-mode t)
-
 (setq-default truncate-partial-width-windows nil)
 
 (setq scroll-conservatively 5)
@@ -109,9 +106,6 @@
 
 ;; Show column number in modeline
 (setq column-number-mode t)
-
-;; required on old emacs (at least on uppmax):
-(global-font-lock-mode t)
 
 ;; Always flash for parens
 (show-paren-mode 1)
