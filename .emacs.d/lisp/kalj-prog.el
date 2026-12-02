@@ -6,12 +6,12 @@
 ;; compile code using f12 and f11
 ;;-------------------------------------------------------------------
 
-(defun my-compile (dir)
-    (interactive "DIn directory ")
-  (let ((default-directory dir))
-    (call-interactively #'compile)))
-
 (use-package compile
+  :preface
+  (defun my-compile (dir)
+    (interactive "DIn directory ")
+    (let ((default-directory dir))
+      (call-interactively #'compile)))
   :bind (( "C-c K" . my-compile)
          ( "C-c k" . recompile))
   :config
@@ -39,9 +39,8 @@
 ;; clang format
 ;;-----------------------------------------------------------------------------
 
-(use-package clang-format)
-
-(global-set-key (kbd "C-c f") 'clang-format)
+(use-package clang-format
+  :bind ("C-c f" . clang-format))
 
 ;;-----------------------------------------------------------------------------
 ;; Ediff
@@ -118,9 +117,7 @@
 ;;-----------------------------------------------------------------------------
 
 (use-package apheleia
-  )
-
-(add-hook 'python-mode-hook #'apheleia-mode)
+  :hook (python-mode . apheleia-mode))
 
 ;;-----------------------------------------------------------------------------
 ;; writable grep buffers
