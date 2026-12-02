@@ -3,12 +3,6 @@
 ;; Split verbatim from the old ~/.emacs; loaded from ~/.emacs.d/init.el.
 
 ;;-----------------------------------------------------------------------------
-;; org-mode
-;;-----------------------------------------------------------------------------
-
-;; disabled for now, see git history for setup
-
-;;-----------------------------------------------------------------------------
 ;; c-mode customizations
 ;;-----------------------------------------------------------------------------
 
@@ -111,23 +105,6 @@
   )
 
 ;;-----------------------------------------------------------------------------
-;; matlab
-;;-----------------------------------------------------------------------------
-
-;; (setq auto-mode-alist (cons '("\\.m$" . matlab-mode) auto-mode-alist))
-;; (setq matlab-mode-hook
-;;       '(lambda ()
-;; ;;       (setq matlab-indent-function t)       ; if you want function bodies
-;; ;;                                      ; indented
-;; ;;       (setq fill-column 76)         ; where auto-fill should wrap
-;; ;;       (turn-on-auto-fill)
-;;          (local-unset-key (kbd "M-;"))
-;;          (setq matlab-indent-level my-basic-offset)
-;;          (local-set-key (kbd "C-j") 'matlab-return)
-;;          ))
-
-
-;;-----------------------------------------------------------------------------
 ;; abc-mode
 ;;-----------------------------------------------------------------------------
 
@@ -150,9 +127,6 @@
   )
 
 
-
-;; (add-to-list 'auto-insert-alist '(abc-mode . abc-skeleton))
-
 ;;-----------------------------------------------------------------------------
 ;; LaTeX
 ;;-----------------------------------------------------------------------------
@@ -161,61 +135,16 @@
   :ensure auctex
   :config
 
-;; (eval-after-load "latex"
-;;   '(progn
-;;      (define-key LaTeX-math-keymap "/" 'LaTeX-math-frac)
-;;      (define-key LaTeX-math-keymap "2" 'LaTeX-math-sqrt)
-;;      (setq ispell-tex-skip-alists
-;;            (list
-;;             (append
-;;              (car ispell-tex-skip-alists) ;tell ispell to ignore content of this:
-;;              '(
-;;                ("\\[" . "\\]")
-;;                ;; ("\\\\verb\\\\|" . "\\\\|")
-;;                ("\\\\eqref" ispell-tex-arg-end)
-;;                ("\\\\secref" ispell-tex-arg-end)
-;;                ("\\\\liref" ispell-tex-arg-end)
-;;                ("\\\\fgref" ispell-tex-arg-end)
-;;                ("\\\\tbref" ispell-tex-arg-end)
-;;                ("\\\\alref" ispell-tex-arg-end)
-;;                ;; ("\\\\label" ispell-tex-arg-end)
-;;                ;; ("\\\\" ispell-tex-arg-end)
-;;                ))
-;;             (cadr ispell-tex-skip-alists)))
-;;      (add-to-list 'LaTeX-verbatim-environments "comment")
-;;      (add-to-list 'TeX-expand-list
-;;                   '("%(RubberPDF)"
-;;                     (lambda ()
-;;                       (if
-;;                           (not TeX-PDF-mode)
-;;                           ""
-;;                         "--pdf"))))
-;;      (add-to-list 'TeX-command-list
-;;                   '("Rubber" "rubber %(RubberPDF) %t" TeX-run-shell nil t) t)
-;;      ))
-
-;; (setq-default TeX-view-program-selection (quote (((output-dvi style-pstricks) "dvips and gv")
-;;                                                  (output-dvi "xdvi") (output-pdf "xdg-open")
-;;                                                  (output-html "xdg-open"))))
-
   (setq-default TeX-PDF-mode t)
   (setq-default TeX-command-default "Rubber")
 
   (defun my-latex-mode-hook()
     (add-to-list 'TeX-command-list '("XeLaTeX" "%`xelatex%(mode)%' %t" TeX-run-TeX nil t))
-    ;; (setq TeX-command-default "XeLaTeX")
     (setq TeX-save-query nil)
-    ;; (setq TeX-show-compilation t)
     (orgtbl-mode)
     )
   (add-hook 'LaTeX-mode-hook 'my-latex-mode-hook)
   )
-
-;;-----------------------------------------------------------------------------
-;; use cperl-mode instead of perl-mode, or maybe not...
-;;-----------------------------------------------------------------------------
-
-;; (defalias 'perl-mode 'cperl-mode)
 
 ;;-----------------------------------------------------------------------------
 ;; Dockerfile mode
@@ -228,7 +157,6 @@
 ;; shell mode customizations
 ;;-----------------------------------------------------------------------------
 
-;; (add-hook 'shell-mode-hook 'ansi-color-for-comint-mode-on)
 (setq comint-prompt-read-only t)
 
 ;;-----------------------------------------------------------------------------
@@ -237,16 +165,6 @@
 
 ;; css mode customizations
 (setq-default cssm-indent-function #'cssm-c-style-indenter)
-
-;;-----------------------------------------------------------------------------
-;; SGML mode customization
-;;-----------------------------------------------------------------------------
-
-;; (defun my-sgml-mode-hook ()
-  ;; Changes the indentation of substatement parantheses
-  ;; (setq sgml-basic-offset 8))
-
-;; (add-hook 'sgml-mode-hook 'my-sgml-mode-hook)
 
 ;;-----------------------------------------------------------------------------
 ;; Javascript mode customization

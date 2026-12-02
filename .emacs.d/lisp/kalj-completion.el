@@ -24,8 +24,6 @@
         ido-use-virtual-buffers t
         ido-auto-merge-work-directories-length -1)
 
-  ;; (setq ido-use-filename-at-point nil)
-  ;; (ido-ubiquitous-mode 1)
   (ido-mode)
   (ido-everywhere)
 )

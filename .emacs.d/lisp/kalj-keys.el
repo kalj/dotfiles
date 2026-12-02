@@ -35,8 +35,6 @@
 (global-set-key (kbd "C-w") 'unix-werase-or-kill)
 
 
-;; (global-unset-key (kbd "C-x C-n"))
-
 ;; replace ispell-word by interactive ispell
 (global-set-key (kbd "M-$") 'ispell)
 
@@ -80,9 +78,6 @@ then inserts a comment at the end of the line."
 ;; fix font colors
 (global-set-key [f5] 'font-lock-fontify-buffer)
 
-
-;; Quicker access to go-to line
-;; (global-set-key (kbd "M-g") 'goto-line)
 
 ;; From anrxc: Menu bar toggle, as in his vimperator setup
 (global-set-key (kbd "<M-down>") 'menu-bar-mode)

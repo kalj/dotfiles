@@ -6,9 +6,6 @@
 ;; general behavior/appearance mods
 ;;-----------------------------------------------------------------------------
 
-;; make org-mode default mode
-;; (setq default-major-mode 'org-mode)
-
 (defalias 'yes-or-no-p 'y-or-n-p)
 
 ;; no splash screen

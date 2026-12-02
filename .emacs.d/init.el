@@ -18,7 +18,6 @@
 ;; Custom
 ;;-----------------------------------------------------------------------------
 
-;; (message "emacs initialized in %s" (emacs-init-time))
 
 (custom-set-variables
  ;; custom-set-variables was added by Custom.
