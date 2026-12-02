@@ -6,9 +6,6 @@
 ;; general behavior/appearance mods
 ;;-----------------------------------------------------------------------------
 
-;; make org-mode default mode
-;; (setq default-major-mode 'org-mode)
-
 (defalias 'yes-or-no-p 'y-or-n-p)
 
 ;; no splash screen
@@ -60,9 +57,6 @@
   (set-cursor-color "black")
   )
 
-;; activate highlighting of selection
-(setq transient-mark-mode t)
-
 (setq-default truncate-partial-width-windows nil)
 
 (setq scroll-conservatively 5)
@@ -113,14 +107,8 @@
 ;; Show column number in modeline
 (setq column-number-mode t)
 
-;; required on old emacs (at least on uppmax):
-(global-font-lock-mode t)
-
 ;; Always flash for parens
 (show-paren-mode 1)
-
-;; provide an error trace if loading .emacs fails
-(setq debug-on-error t)
 
 ;; Show unfinished keystrokes early
 (setq echo-keystrokes 0.1)
@@ -146,27 +134,20 @@
 ;; Backup and autosave folders
 ;;-----------------------------------------------------------------------------
 
-;; Put autosave files (ie #foo#) in one place, *not*
-;; scattered all over the file system!
+;; Put autosave files (ie #foo#) and backup files (ie foo~) in one place,
+;; *not* scattered all over the file system! They live under ~/.emacs.d/var/,
+;; which unlike /tmp survives a reboot, so auto-save recovery works after a
+;; crash. The directory is private, since backups contain file contents.
+(defvar autosave-dir (locate-user-emacs-file "var/auto-saves/"))
+(defvar backup-dir (locate-user-emacs-file "var/backups/"))
 
-(defvar autosave-dir
-  (concat "/tmp/emacs_autosaves-" (user-real-login-name) "/"))
+(dolist (dir (list autosave-dir backup-dir))
+  (make-directory dir t))
+(set-file-modes (locate-user-emacs-file "var/") #o700)
 
-(make-directory autosave-dir t)
-
-(defun auto-save-file-name-p (filename)
-  (string-match "#.*#$" (file-name-nondirectory filename)))
-
-(defun make-auto-save-file-name ()
-  (concat autosave-dir
-   (if buffer-file-name
-       (concat "#" (file-name-nondirectory buffer-file-name) "#")
-      (concat "#%" (buffer-name) "#"))))
-
-;; Put backup files (ie foo~) in one place too. (The backup-directory-alist
-;; list contains regexp=>directory mappings; filenames matching a regexp are
-;; backed up in the corresponding directory. Emacs will mkdir it if necessary.)
-(defvar backup-dir (concat "/tmp/emacs_backups-" (user-real-login-name) "/"))
+;; The t makes auto-save names include the full path, so files with the same
+;; name in different directories don't overwrite each other's auto-saves.
+(setq auto-save-file-name-transforms `((".*" ,autosave-dir t)))
 (setq backup-directory-alist (list (cons "." backup-dir)))
 
 ;;-----------------------------------------------------------------------------

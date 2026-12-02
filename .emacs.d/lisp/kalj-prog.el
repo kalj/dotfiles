@@ -31,8 +31,6 @@
             (bury-buffer "*compilation*")
             ;; and delete the window
             (delete-window (get-buffer-window (get-buffer "*compilation*"))))
-          ;; and return to whatever were looking at before
-          ;; (replace-buffer-in-windows "*compilation*"))
           ;; Always return the anticipated result of compilation-exit-message-function
           (cons msg code)))
   )
@@ -43,10 +41,6 @@
 
 (use-package clang-format)
 
-;; (add-hook 'c-mode-common-hook
-;;           (function (lambda ()
-;;                       (add-hook 'before-save-hook
-;;                                 'clang-format-buffer))))
 (global-set-key (kbd "C-c f") 'clang-format)
 
 ;;-----------------------------------------------------------------------------
@@ -60,15 +54,6 @@
     ;; Split horizontally by default
     (setq ediff-split-window-function 'split-window-horizontally)
     )
-
-;;-----------------------------------------------------------------------------
-;; Tramp mode
-;;-----------------------------------------------------------------------------
-
-;; (require 'tramp)
-;; (add-to-list 'tramp-default-proxies-alist
-             ;; '("localhost.localdomain" "\\`root\\'" "/sudo:%h:")
-             ;; '(nil "\\`root\\'" "/ssh:%h:"))
 
 ;;-----------------------------------------------------------------------------
 ;; magit
@@ -91,29 +76,6 @@
 ;;-----------------------------------------------------------------------------
 ;; lsp mode
 ;;-----------------------------------------------------------------------------
-
-;; (setq-default lsp-rust-server "rust-analyzer")
-;; (setq-default lsp-enable-indentation nil)
-
-;; (use-package lsp-mode
-;;   :commands (lsp-mode lsp lsp-deferred)
-;;   :init
-;;   :hook (
-;;          (c++-mode . lsp)
-;;          (c-mode . lsp)
-;;          ;; (cuda-mode . lsp)
-;;          (rust-mode . lsp)
-;;          (python-mode . lsp)
-;;          (haskell-mode . lsp)
-;;          (cmake-mode . lsp)
-;;          (lsp-mode . lsp-enable-which-key-integration)
-;;          ;; (lsp-mode . (lambda ()
-;;          ;;               (let ((lsp-keymap-prefix "C-c l"))
-;;          ;;                (lsp-enable-which-key-integration))))
-;;          )
-;;   :config
-;;   (define-key lsp-mode-map (kbd "C-c l") lsp-command-map)
-;;   )
 
 (use-package eglot
   :config
