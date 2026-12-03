@@ -43,8 +43,16 @@
 ;; Snippets are enabled per buffer in programming and text modes, instead of
 ;; globally at startup. Personal snippets in ~/.emacs.d/snippets are found
 ;; automatically, since that directory is in yas-snippet-dirs by default.
+;;
+;; The *scratch* buffer is skipped: its mode (lisp-interaction-mode) counts as
+;; a programming mode, so it would load yasnippet and every snippet at startup.
 (use-package yasnippet
-  :hook ((prog-mode text-mode) . yas-minor-mode)
+  :preface
+  (defun kalj/maybe-enable-yas ()
+    "Enable `yas-minor-mode', except in the *scratch* buffer."
+    (unless (eq major-mode 'lisp-interaction-mode)
+      (yas-minor-mode 1)))
+  :hook ((prog-mode text-mode) . kalj/maybe-enable-yas)
   :config
   (yas-reload-all))
 
