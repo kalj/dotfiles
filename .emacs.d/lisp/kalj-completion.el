@@ -46,7 +46,7 @@
 ;;   M-y       pick from the kill ring
 ;;   M-g g     go to line        M-g i  imenu (functions, classes, ...)
 ;;   M-g e     compile errors    M-g f  eglot/flymake diagnostics
-;;   C-s, M-s l  lines in buffer M-s r  ripgrep in project (needs rg)
+;;   M-s l     lines in buffer   M-s r  ripgrep in project (needs rg)
 ;;   M-s g     git grep          M-s f  find file by name
 ;; M-. and M-? (eglot/xref) also show their results with preview.
 (use-package consult
@@ -58,7 +58,6 @@
          ("M-g i"   . consult-imenu)
          ("M-g e"   . consult-compile-error)
          ("M-g f"   . consult-flymake)
-         ("C-s"     . consult-line)       ; / is the jump-to-match search
          ("M-s l"   . consult-line)
          ("M-s r"   . consult-ripgrep)
          ("M-s g"   . consult-git-grep)
