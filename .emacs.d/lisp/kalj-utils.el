@@ -63,6 +63,21 @@ a previous theme can linger."
 
 (add-to-list 'command-switch-alist '("-diff" . command-line-diff))
 
+;;-----------------------------------------------------------------------------
+;; ctags (M-x create-tags; M-. then finds definitions through the TAGS file)
+;;-----------------------------------------------------------------------------
+
+(defvar path-to-ctags "ctags")
+
+(defun create-tags (dir-name)
+  "Create tags file in directory DIR-NAME."
+  (interactive "DDirectory: ")
+  (let ((d (directory-file-name dir-name)))
+    (shell-command
+     (format "%s -f %s/TAGS -e -R %s" path-to-ctags d d))
+    )
+  )
+
 ;;-------------------------------------------------------------------
 ;; ANSI colors
 ;;-------------------------------------------------------------------
