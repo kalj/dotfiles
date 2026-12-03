@@ -22,6 +22,23 @@
 (global-set-key (kbd "C-c r") 'reload-init-file)
 (global-set-key (kbd "C-c e") 'edit-init-file)
 
+;;-----------------------------------------------------------------------------
+;; Switching colour theme
+;;-----------------------------------------------------------------------------
+
+(defun switch-theme (theme)
+  "Disable all enabled themes, then load THEME.
+Plain `load-theme' stacks themes on top of each other, so colours from
+a previous theme can linger."
+  (interactive
+   (list (intern (completing-read "Theme: "
+                                  (mapcar #'symbol-name (custom-available-themes))))))
+  (mapc #'disable-theme custom-enabled-themes)
+  (load-theme theme t))
+
+;; C-c followed by a letter is reserved for users, so no mode will take it.
+(global-set-key (kbd "C-c T") 'switch-theme)
+
 ;;-------------------------------------------------------------------
 ;; function for converting from camelcase to snake case
 ;;-------------------------------------------------------------------
