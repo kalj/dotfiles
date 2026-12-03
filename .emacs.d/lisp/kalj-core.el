@@ -14,10 +14,6 @@
 ;; no dialog boxes
 (setq use-dialog-box nil)
 
-;; remove toolbar - handled in .Xdefaults, BUT the stupid emacsclient/server
-;; framework doesn't get this and still uses it...
-(tool-bar-mode -1)
-
 ;; disable useless C-z behavior when not in a terminal
 (if (display-graphic-p)
     (global-unset-key (kbd "C-x C-z")))
