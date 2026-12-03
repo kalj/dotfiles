@@ -45,7 +45,7 @@ localfolders = ~/.mail/hpc
 
 [Repository hpc-remote]
 type = IMAP
-remotehost = imap01.binero.se
+remotehost = imap.websupport.se
 remoteusereval = get_email_address("hpc")
 remotepasseval = get_authinfo_password(get_email_address("hpc"))
 sslcacertfile = /etc/ssl/certs/ca-certificates.crt
