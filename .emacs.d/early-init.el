@@ -26,7 +26,7 @@
 ;; Colour theme. Loaded here, before the first window exists, so the window
 ;; opens in the theme's colours instead of flashing white first. This works
 ;; for built-in themes; one from a package would have to wait for init.el.
-;; M-x load-theme TAB lists the themes; switch for the session with C-c T.
+;; M-x load-theme TAB lists the themes; switch for the session with C-c t.
 (load-theme 'leuven-dark t)
 
 ;;; early-init.el ends here

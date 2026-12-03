@@ -37,7 +37,7 @@ a previous theme can linger."
   (load-theme theme t))
 
 ;; C-c followed by a letter is reserved for users, so no mode will take it.
-(global-set-key (kbd "C-c T") 'switch-theme)
+(global-set-key (kbd "C-c t") 'switch-theme)
 
 ;;-------------------------------------------------------------------
 ;; function for converting from camelcase to snake case
@@ -62,23 +62,6 @@ a previous theme can linger."
     (ediff file1 file2)))
 
 (add-to-list 'command-switch-alist '("-diff" . command-line-diff))
-
-;;-----------------------------------------------------------------------------
-;; ctags
-;;-----------------------------------------------------------------------------
-
-(defvar path-to-ctags "ctags")
-
-(defun create-tags (dir-name)
-  "Create tags file in directory DIR-NAME."
-  (interactive "DDirectory: ")
-  (let ((d (directory-file-name dir-name)))
-    (shell-command
-     (format "%s -f %s/TAGS -e -R %s" path-to-ctags d d))
-    )
-  )
-
-(global-set-key (kbd "C-c t") 'create-tags)
 
 ;;-------------------------------------------------------------------
 ;; ANSI colors
