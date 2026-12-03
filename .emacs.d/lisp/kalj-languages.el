@@ -83,6 +83,7 @@
 
 (use-package f90
   :ensure nil
+  :defer t
   :hook (f90-mode . (lambda ()
                       (local-unset-key (kbd "C-j")))))
 
@@ -172,6 +173,7 @@
 
 (use-package js
   :ensure nil
+  :defer t
   :hook (js-mode . (lambda ()
                      (setq tab-width 4))))
 
