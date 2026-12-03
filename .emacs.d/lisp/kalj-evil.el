@@ -21,6 +21,9 @@
   ;; default, behaves differently.) C-s instead shows all matching lines in a
   ;; list (consult-line, see kalj-completion.el).
   (evil-select-search-module 'evil-search-module 'evil-search)
+  ;; ESC in normal state (and C-å) also clears the search highlights, like
+  ;; :noh. Both run evil-force-normal-state.
+  (advice-add 'evil-force-normal-state :after #'evil-ex-nohighlight)
 
   ;; Make horizontal movement cross lines
   (setq-default evil-cross-lines t)
