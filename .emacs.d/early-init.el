@@ -19,12 +19,9 @@
 (when (fboundp 'scroll-bar-mode)
   (scroll-bar-mode -1))
 
-;; Font family and size (in points), set separately. Change the size for the
-;; current session with C-x C-. and C-x C-, (see kalj-utils.el).
-(defvar kalj/font-family "Monospace")
-(defvar kalj/font-size 8)
-(push `(font . ,(format "%s-%d" kalj/font-family kalj/font-size))
-      default-frame-alist)
+;; Font, as "Family-Size" (size in points). Change the size for the current
+;; session with C-x C-. and C-x C-, (see kalj-utils.el).
+(push '(font . "Monospace-8") default-frame-alist)
 
 ;; Colour theme. Loaded here, before the first window exists, so the window
 ;; opens in the theme's colours instead of flashing white first. This works
