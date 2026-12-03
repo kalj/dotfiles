@@ -6,72 +6,72 @@
 ;; c-mode customizations
 ;;-----------------------------------------------------------------------------
 
-;; use c++-mode as default for .h header files
-(add-to-list 'auto-mode-alist '("\\.h\\'" . c++-mode))
-(add-to-list 'auto-mode-alist '("\\.t\\'" . c++-mode))
+(use-package cc-mode
+  :ensure nil
+  :preface
+  ;; customizations for all c-related modes
+  (defun my-c-mode-common-hook ()
 
-;; make standard indentation offset :=4
-(setq-default c-basic-offset my-basic-offset)
+    ;; make enums etc indent correctly
+    (c-set-offset 'brace-list-intro '+)
 
-;; customizations for all c-related modes
-(defun my-c-mode-common-hook ()
+    ;; also make argument lists starting on a new line indent correctly
+    (c-set-offset 'arglist-intro '+)
 
-  ;; make enums etc indent correctly
-  (c-set-offset 'brace-list-intro '+)
+    ;; find-other-file key binding in c-mode
+    (local-set-key (kbd "C-c o") 'ff-find-other-file)
+    ;; Changes the indentation of substatement parantheses
+    (c-set-offset 'substatement-open 0)
+    (setq-default cc-other-file-alist '(
+                                        ("\\.cc\\'"
+                                         (".hh" ".h"))
+                                        ("\\.hh\\'"
+                                         (".cc" ".C"))
+                                        ("\\.c\\'"
+                                         (".h"))
+                                        ("\\.h\\'"
+                                         (".c" ".cc" ".C" ".CC" ".cxx" ".cpp" ".cu" ".t"))
+                                        ("\\.C\\'"
+                                         (".H" ".hh" ".h"))
+                                        ("\\.H\\'"
+                                         (".C" ".CC" ".cpp"))
+                                        ("\\.CC\\'"
+                                         (".HH" ".H" ".hh" ".h"))
+                                        ("\\.HH\\'"
+                                         (".CC"))
+                                        ("\\.c\\+\\+\\'"
+                                         (".h++" ".hh" ".h"))
+                                        ("\\.h\\+\\+\\'"
+                                         (".c++"))
+                                        ("\\.cpp\\'"
+                                         (".hpp" ".hh" ".h" ".H"))
+                                        ("\\.hpp\\'"
+                                         (".cpp"))
+                                        ("\\.cxx\\'"
+                                         (".hxx" ".hh" ".h"))
+                                        ("\\.hxx\\'"
+                                         (".cxx"))
+                                        ("\\.cu\\'"
+                                         (".h" ".cuh"))
+                                        ("\\.cuh\\'"
+                                         (".cu" ".cut"))
+                                        ("\\.cut\\'"
+                                         (".h" ".cuh"))))
+    (setq-default ff-search-directories
+                  '("." "../src" "../../src" "../source" "../../source" "../include" "../include/*" "../inc" "../inc/*"))
+    )
 
-  ;; also make argument lists starting on a new line indent correctly
-  (c-set-offset 'arglist-intro '+)
-
-  ;; find-other-file key binding in c-mode
-  (local-set-key (kbd "C-c o") 'ff-find-other-file)
-  ;; Changes the indentation of substatement parantheses
-  (c-set-offset 'substatement-open 0)
-  (setq-default cc-other-file-alist '(
-                                      ("\\.cc\\'"
-                                       (".hh" ".h"))
-                                      ("\\.hh\\'"
-                                       (".cc" ".C"))
-                                      ("\\.c\\'"
-                                       (".h"))
-                                      ("\\.h\\'"
-                                       (".c" ".cc" ".C" ".CC" ".cxx" ".cpp" ".cu" ".t"))
-                                      ("\\.C\\'"
-                                       (".H" ".hh" ".h"))
-                                      ("\\.H\\'"
-                                       (".C" ".CC" ".cpp"))
-                                      ("\\.CC\\'"
-                                       (".HH" ".H" ".hh" ".h"))
-                                      ("\\.HH\\'"
-                                       (".CC"))
-                                      ("\\.c\\+\\+\\'"
-                                       (".h++" ".hh" ".h"))
-                                      ("\\.h\\+\\+\\'"
-                                       (".c++"))
-                                      ("\\.cpp\\'"
-                                       (".hpp" ".hh" ".h" ".H"))
-                                      ("\\.hpp\\'"
-                                       (".cpp"))
-                                      ("\\.cxx\\'"
-                                       (".hxx" ".hh" ".h"))
-                                      ("\\.hxx\\'"
-                                       (".cxx"))
-                                      ("\\.cu\\'"
-                                       (".h" ".cuh"))
-                                      ("\\.cuh\\'"
-                                       (".cu" ".cut"))
-                                      ("\\.cut\\'"
-                                       (".h" ".cuh"))))
-  (setq-default ff-search-directories
-                '("." "../src" "../../src" "../source" "../../source" "../include" "../include/*" "../inc" "../inc/*"))
-  )
-
-;; realize
-(add-hook 'c-mode-common-hook 'my-c-mode-common-hook)
-
-(defun my-java-mode-hook ()
-  "Change the indentation of substatement parantheses."
-  (c-set-offset 'substatement-open 0))
-(add-hook 'java-mode-hook 'my-java-mode-hook)
+  (defun my-java-mode-hook ()
+    "Change the indentation of substatement parantheses."
+    (c-set-offset 'substatement-open 0))
+  :init
+  ;; make standard indentation offset :=4
+  (setq-default c-basic-offset my-basic-offset)
+  ;; use c++-mode as default for .h header files
+  :mode (("\\.h\\'" . c++-mode)
+         ("\\.t\\'" . c++-mode))
+  :hook ((c-mode-common . my-c-mode-common-hook)
+         (java-mode . my-java-mode-hook)))
 
 (use-package cuda-mode
   :mode "\\.cu[th]?$"
@@ -81,8 +81,10 @@
 ;; Fortran
 ;;-----------------------------------------------------------------------------
 
-(add-hook 'f90-mode-hook '(lambda ()
-                            (local-unset-key (kbd "C-j"))))
+(use-package f90
+  :ensure nil
+  :hook (f90-mode . (lambda ()
+                      (local-unset-key (kbd "C-j")))))
 
 ;;-----------------------------------------------------------------------------
 ;; octave
@@ -108,18 +110,18 @@
 ;; abc-mode
 ;;-----------------------------------------------------------------------------
 
-(defun abc-show-current-ps()
-  (interactive)
-  (save-buffer)
-  (shell-command
-   (read-from-minibuffer
-    "Options: "
-    (concat "atril" " "
-            (replace-regexp-in-string "\.abc$" ".ps" buffer-file-name)
-            " &"
-            ))))
-
 (use-package abc-mode
+  :preface
+  (defun abc-show-current-ps()
+    (interactive)
+    (save-buffer)
+    (shell-command
+     (read-from-minibuffer
+      "Options: "
+      (concat "atril" " "
+              (replace-regexp-in-string "\.abc$" ".ps" buffer-file-name)
+              " &"
+              ))))
   :mode ("\\.abc\\'" "\\.abp\\'")
   :bind (:map abc-mode-map
               ("C-c C-c" . abc-run-abc2ps-all)
@@ -157,14 +159,20 @@
 ;; shell mode customizations
 ;;-----------------------------------------------------------------------------
 
-(setq comint-prompt-read-only t)
+(use-package comint
+  :ensure nil
+  :defer t
+  :config
+  (setq comint-prompt-read-only t))
 
 ;;-----------------------------------------------------------------------------
 ;; Javascript mode customization
 ;;-----------------------------------------------------------------------------
 
-(add-hook 'js-mode-hook (lambda ()
-                          (setq tab-width 4)))
+(use-package js
+  :ensure nil
+  :hook (js-mode . (lambda ()
+                     (setq tab-width 4))))
 
 ;;-----------------------------------------------------------------------------
 ;; Arduino mode
@@ -209,10 +217,14 @@
 ;; verilog
 ;;-----------------------------------------------------------------------------
 
-(setq save-abbrevs nil)
-(defun my-verilog-setup ()
+(use-package verilog-mode
+  :ensure nil
+  :preface
+  (defun my-verilog-setup ()
     (clear-abbrev-table verilog-mode-abbrev-table))
-(add-hook 'verilog-mode-hook #'my-verilog-setup)
+  :init
+  (setq save-abbrevs nil)
+  :hook (verilog-mode . my-verilog-setup))
 
 ;;-----------------------------------------------------------------------------
 ;; cmake-mode

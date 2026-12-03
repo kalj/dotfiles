@@ -64,6 +64,7 @@ and SMTP-PORT describe the server used to send mail."
 
 (use-package mu4e
   :ensure nil
+  :bind ("C-c m" . mu4e)
   :config
   (setq mu4e-debug 't
         mu4e-get-mail-command "offlineimap"
@@ -184,16 +185,18 @@ and SMTP-PORT describe the server used to send mail."
   )
 
 (use-package smtpmail
+  :ensure nil
+  :defer t
   :config
   (setq smtpmail-debug-info t
-        smtpmail-warn-about-unknown-extensions t
+        smtpmail-warn-about-unknown-extensions t))
 
-        message-send-mail-function 'smtpmail-send-it
-        message-kill-buffer-on-exit t)
-  )
-
-;; Global keybinding for mu4e
-(global-set-key (kbd "C-c m") 'mu4e)
+(use-package message
+  :ensure nil
+  :defer t
+  :config
+  (setq message-send-mail-function 'smtpmail-send-it
+        message-kill-buffer-on-exit t))
 
 (provide 'kalj-mail)
 ;;; kalj-mail.el ends here
