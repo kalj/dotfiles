@@ -16,10 +16,26 @@
 
   (setq evil-want-fine-undo t)
 
-  ;; Make / and ? search for plain text, like C-s and C-r, instead of regexps.
-  ;; They then share one search history with C-s, so n/N repeat whichever
-  ;; search was used last. For a regexp, press M-r during the search.
-  (setq evil-regexp-search nil)
+  ;; One search: / and ? run Emacs's isearch, the same as C-s and C-r, so
+  ;; the prompt and keys are the same (C-s/C-r for next/previous match while
+  ;; searching, M-r to toggle regexp). n/N repeat the last search, whichever
+  ;; key started it. After d, c, y etc. (operator-pending state), / is
+  ;; still evil's own search, so d/foo keeps working.
+  (setq evil-search-module 'isearch
+        evil-regexp-search nil)
+  (evil-define-key '(normal motion visual) 'global
+    "/" #'isearch-forward
+    "?" #'isearch-backward)
+
+  ;; Like vim, leave the cursor at the start of the match after a forward
+  ;; search in normal state (isearch leaves it at the end).
+  (defun my-isearch-goto-match-start ()
+    (when (and isearch-forward
+               isearch-other-end
+               (not isearch-mode-end-hook-quit)
+               (memq evil-state '(normal motion)))
+      (goto-char isearch-other-end)))
+  (add-hook 'isearch-mode-end-hook #'my-isearch-goto-match-start)
   ;; Make horizontal movement cross lines
   (setq-default evil-cross-lines t)
 
