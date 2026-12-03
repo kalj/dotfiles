@@ -10,7 +10,7 @@ HOMEFILES=.bashrc .dircolors .inputrc .screenrc .templates \
 		.aspell.sv.prepl .ncmpcpp .gdbinit .gdbscripts \
 		.offlineimaprc .offlineimap.py
 
-EMACSFILES=init.el lisp plugins snippets
+EMACSFILES=early-init.el init.el lisp plugins snippets
 VIMFILES=plugin
 
 install:
