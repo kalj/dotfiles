@@ -1,4 +1,4 @@
-;;; kalj-completion.el --- which-key, ido, yasnippet, company -*- lexical-binding: t -*-
+;;; kalj-completion.el --- which-key, fido, recentf, yasnippet, corfu -*- lexical-binding: t -*-
 
 ;; Split verbatim from the old ~/.emacs; loaded from ~/.emacs.d/init.el.
 
@@ -51,14 +51,25 @@
 (use-package yasnippet-snippets)
 
 ;;-----------------------------------------------------------------------------
-;; company mode
+;; In-buffer completion popup: corfu
 ;;-----------------------------------------------------------------------------
 
-(use-package company
-  :after eglot
+;; Shows Emacs's built-in completion-at-point candidates (from eglot, elisp,
+;; etc.) in a popup. With corfu-auto it pops up while typing, like company did.
+(use-package corfu
+  :init
+  (global-corfu-mode 1)
   :config
-  (global-company-mode t)
-  )
+  (setq corfu-auto t))
+
+;; Corfu draws its popup in a child frame, which terminal frames (emacs -nw)
+;; only support from Emacs 31. Before that, corfu-terminal draws it with text
+;; overlays in terminal frames instead.
+(use-package corfu-terminal
+  :if (< emacs-major-version 31)
+  :after corfu
+  :config
+  (corfu-terminal-mode 1))
 
 (provide 'kalj-completion)
 ;;; kalj-completion.el ends here
