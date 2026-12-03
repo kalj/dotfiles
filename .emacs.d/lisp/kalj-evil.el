@@ -15,6 +15,11 @@
   (evil-mode 1)
 
   (setq evil-want-fine-undo t)
+
+  ;; Make / and ? search for plain text, like C-s and C-r, instead of regexps.
+  ;; They then share one search history with C-s, so n/N repeat whichever
+  ;; search was used last. For a regexp, press M-r during the search.
+  (setq evil-regexp-search nil)
   ;; Make horizontal movement cross lines
   (setq-default evil-cross-lines t)
 
