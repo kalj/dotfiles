@@ -135,6 +135,7 @@
 
 (use-package tex
   :ensure auctex
+  :defer t
   :config
 
   (setq-default TeX-PDF-mode t)
@@ -211,7 +212,8 @@
 ;;-----------------------------------------------------------------------------
 ;; intel hex mode
 ;;-----------------------------------------------------------------------------
-(use-package intel-hex-mode) ; TODO: defer?
+(use-package intel-hex-mode
+  :defer t)
 
 ;;-----------------------------------------------------------------------------
 ;; verilog
@@ -231,6 +233,7 @@
 ;;-----------------------------------------------------------------------------
 
 (use-package cmake-mode
+  :defer t
   :init
   (setq cmake-tab-width my-basic-offset)
   )
@@ -239,25 +242,29 @@
 ;; rust-mode
 ;;-----------------------------------------------------------------------------
 
-(use-package rust-mode)
+(use-package rust-mode
+  :defer t)
 
 ;;-----------------------------------------------------------------------------
 ;; haskell
 ;;-----------------------------------------------------------------------------
 
-(use-package haskell-mode)
+(use-package haskell-mode
+  :defer t)
 
 ;;-----------------------------------------------------------------------------
 ;; markdown-mode
 ;;-----------------------------------------------------------------------------
 
-(use-package markdown-mode)
+(use-package markdown-mode
+  :defer t)
 
 ;;-----------------------------------------------------------------------------
 ;; csv-mode
 ;;-----------------------------------------------------------------------------
 
-(use-package csv-mode)
+(use-package csv-mode
+  :defer t)
 
 (provide 'kalj-languages)
 ;;; kalj-languages.el ends here
