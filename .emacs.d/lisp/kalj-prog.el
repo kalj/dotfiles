@@ -92,6 +92,13 @@
          (cuda-mode . eglot-ensure)
          (rust-mode . eglot-ensure)
          (sh-mode . eglot-ensure)
+         ;; tree-sitter versions of the modes above (see kalj-languages.el)
+         (c-ts-mode . eglot-ensure)
+         (c++-ts-mode . eglot-ensure)
+         (cmake-ts-mode . eglot-ensure)
+         (python-ts-mode . eglot-ensure)
+         (rust-ts-mode . eglot-ensure)
+         (bash-ts-mode . eglot-ensure)
          )
 )
 
@@ -112,7 +119,7 @@
 ;;-----------------------------------------------------------------------------
 
 (use-package apheleia
-  :hook (python-mode . apheleia-mode))
+  :hook ((python-mode python-ts-mode) . apheleia-mode))
 
 ;;-----------------------------------------------------------------------------
 ;; writable grep buffers

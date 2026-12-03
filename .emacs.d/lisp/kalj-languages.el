@@ -9,19 +9,10 @@
 (use-package cc-mode
   :ensure nil
   :preface
-  ;; customizations for all c-related modes
-  (defun my-c-mode-common-hook ()
-
-    ;; make enums etc indent correctly
-    (c-set-offset 'brace-list-intro '+)
-
-    ;; also make argument lists starting on a new line indent correctly
-    (c-set-offset 'arglist-intro '+)
-
-    ;; find-other-file key binding in c-mode
+  ;; C-c o switches between header and source file (ff-find-other-file).
+  ;; Used by both the classic C modes and the tree-sitter ones.
+  (defun my-c-other-file-setup ()
     (local-set-key (kbd "C-c o") 'ff-find-other-file)
-    ;; Changes the indentation of substatement parantheses
-    (c-set-offset 'substatement-open 0)
     (setq-default cc-other-file-alist '(
                                         ("\\.cc\\'"
                                          (".hh" ".h"))
@@ -58,8 +49,20 @@
                                         ("\\.cut\\'"
                                          (".h" ".cuh"))))
     (setq-default ff-search-directories
-                  '("." "../src" "../../src" "../source" "../../source" "../include" "../include/*" "../inc" "../inc/*"))
-    )
+                  '("." "../src" "../../src" "../source" "../../source" "../include" "../include/*" "../inc" "../inc/*")))
+
+  ;; customizations for all c-related modes
+  (defun my-c-mode-common-hook ()
+
+    ;; make enums etc indent correctly
+    (c-set-offset 'brace-list-intro '+)
+
+    ;; also make argument lists starting on a new line indent correctly
+    (c-set-offset 'arglist-intro '+)
+
+    ;; Changes the indentation of substatement parantheses
+    (c-set-offset 'substatement-open 0)
+    (my-c-other-file-setup))
 
   (defun my-java-mode-hook ()
     "Change the indentation of substatement parantheses."
@@ -72,6 +75,50 @@
          ("\\.t\\'" . c++-mode))
   :hook ((c-mode-common . my-c-mode-common-hook)
          (java-mode . my-java-mode-hook)))
+
+;;-----------------------------------------------------------------------------
+;; tree-sitter
+;;-----------------------------------------------------------------------------
+
+;; Use the tree-sitter versions of these modes (c-ts-mode, c++-ts-mode, ...)
+;; for more accurate highlighting and indentation. Each language needs a
+;; grammar, which Emacs offers to download and compile (needs git and a C
+;; compiler) the first time a file in that language is opened. Without the
+;; grammar, the classic mode is used.
+(defvar my-treesit-modes
+  '(c-ts-mode c++-ts-mode python-ts-mode rust-ts-mode cmake-ts-mode bash-ts-mode)
+  "Tree-sitter modes to use instead of the classic ones.")
+
+(when (and (fboundp 'treesit-available-p) (treesit-available-p))
+  (if (>= emacs-major-version 31)
+      ;; Built in from Emacs 31.
+      (setopt treesit-auto-install-grammar 'ask
+              treesit-enabled-modes my-treesit-modes)
+    ;; Emacs 29-30: the treesit-auto package does the same job.
+    (use-package treesit-auto
+      :demand t
+      :config
+      (setq treesit-auto-install 'prompt
+            treesit-auto-langs '(c cpp python rust cmake bash))
+      (treesit-auto-add-to-auto-mode-alist treesit-auto-langs)
+      (global-treesit-auto-mode))))
+
+;; Settings for the tree-sitter C and C++ modes, matching the classic ones:
+;; 4-space indentation, braces not indented relative to if/for/while, and
+;; C-c o to switch between header and source.
+(use-package c-ts-mode
+  :ensure nil
+  :defer t
+  :custom
+  (c-ts-mode-indent-offset my-basic-offset)
+  (c-ts-mode-indent-style 'k&r)
+  :hook (c-ts-base-mode . my-c-other-file-setup))
+
+(use-package cmake-ts-mode
+  :ensure nil
+  :defer t
+  :custom
+  (cmake-ts-mode-indent-offset my-basic-offset))
 
 (use-package cuda-mode
   :mode "\\.cu[th]?$"
