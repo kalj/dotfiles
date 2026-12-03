@@ -47,6 +47,7 @@
 ;;-----------------------------------------------------------------------------
 
 (use-package ediff
+  :defer t
   :config
     ;; Disable the ediff popup and integrate it instead (Xmonad doesn't handle this very well).
     (setq ediff-window-setup-function 'ediff-setup-windows-plain)
@@ -124,7 +125,8 @@
 ;; writable grep buffers
 ;;-----------------------------------------------------------------------------
 
-(use-package wgrep :ensure t)
+(use-package wgrep
+  :defer t)
 
 (provide 'kalj-prog)
 ;;; kalj-prog.el ends here
