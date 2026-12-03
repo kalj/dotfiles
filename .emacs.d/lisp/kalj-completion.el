@@ -1,4 +1,4 @@
-;;; kalj-completion.el --- which-key, ido, yasnippet, company -*- lexical-binding: t -*-
+;;; kalj-completion.el --- which-key, fido, recentf, yasnippet, corfu -*- lexical-binding: t -*-
 
 ;; Split verbatim from the old ~/.emacs; loaded from ~/.emacs.d/init.el.
 
@@ -12,21 +12,28 @@
   (add-hook 'after-init-hook 'which-key-mode))
 
 ;;-----------------------------------------------------------------------------
-;; Use ido to fascilitate buffer switching / file opening
+;; Minibuffer completion: fido-vertical-mode (built in)
 ;;-----------------------------------------------------------------------------
 
-(use-package ido
-  :diminish ido-mode
+;; A vertical candidate list with flex matching in every minibuffer prompt,
+;; not just files and buffers as with ido. RET picks the top candidate, C-n/C-p
+;; move, C-d opens dired on the current directory, M-j uses the input as typed.
+(use-package icomplete
+  :ensure nil
   :config
-  (setq ido-case-fold t
-        ido-use-faces t
-        ido-enable-flex-matching t
-        ido-use-virtual-buffers t
-        ido-auto-merge-work-directories-length -1)
+  ;; Ignore case, as ido-case-fold did
+  (setq completion-ignore-case t
+        read-file-name-completion-ignore-case t)
+  (fido-vertical-mode 1))
 
-  (ido-mode)
-  (ido-everywhere)
-)
+;; Replaces ido's virtual buffers: remember recently opened files, and open
+;; one of them with C-x C-r.
+(use-package recentf
+  :ensure nil
+  :demand t
+  :bind ("C-x C-r" . recentf-open)
+  :config
+  (recentf-mode 1))
 
 ;;-----------------------------------------------------------------------------
 ;; Auto completion, yasnippet,
@@ -44,14 +51,25 @@
 (use-package yasnippet-snippets)
 
 ;;-----------------------------------------------------------------------------
-;; company mode
+;; In-buffer completion popup: corfu
 ;;-----------------------------------------------------------------------------
 
-(use-package company
-  :after eglot
+;; Shows Emacs's built-in completion-at-point candidates (from eglot, elisp,
+;; etc.) in a popup. With corfu-auto it pops up while typing, like company did.
+(use-package corfu
+  :init
+  (global-corfu-mode 1)
   :config
-  (global-company-mode t)
-  )
+  (setq corfu-auto t))
+
+;; Corfu draws its popup in a child frame, which terminal frames (emacs -nw)
+;; only support from Emacs 31. Before that, corfu-terminal draws it with text
+;; overlays in terminal frames instead.
+(use-package corfu-terminal
+  :if (< emacs-major-version 31)
+  :after corfu
+  :config
+  (corfu-terminal-mode 1))
 
 (provide 'kalj-completion)
 ;;; kalj-completion.el ends here

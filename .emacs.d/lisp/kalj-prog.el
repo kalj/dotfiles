@@ -102,15 +102,16 @@
 )
 
 ;;-----------------------------------------------------------------------------
-;; projectile
+;; projects: project.el (built in)
 ;;-----------------------------------------------------------------------------
 
-(use-package projectile
-  :bind-keymap
-  ("C-c p" . projectile-command-map)
+;; project.el's commands live under C-x p. Also put them under C-c p, where
+;; projectile's were. Common keys: f find file, p switch project, b switch
+;; buffer, g search, c compile, s shell, d dired, k kill project buffers.
+(use-package project
+  :ensure nil
   :init
-  (projectile-mode +1)
-  )
+  (global-set-key (kbd "C-c p") project-prefix-map))
 
 ;;-----------------------------------------------------------------------------
 ;; python formatting using apheleia + black
