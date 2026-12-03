@@ -20,7 +20,5 @@
 
 (setq use-package-always-ensure t)
 
-(use-package diminish)
-
 (provide 'kalj-packages)
 ;;; kalj-packages.el ends here

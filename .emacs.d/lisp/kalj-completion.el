@@ -12,21 +12,28 @@
   (add-hook 'after-init-hook 'which-key-mode))
 
 ;;-----------------------------------------------------------------------------
-;; Use ido to fascilitate buffer switching / file opening
+;; Minibuffer completion: fido-vertical-mode (built in)
 ;;-----------------------------------------------------------------------------
 
-(use-package ido
-  :diminish ido-mode
+;; A vertical candidate list with flex matching in every minibuffer prompt,
+;; not just files and buffers as with ido. RET picks the top candidate, C-n/C-p
+;; move, C-d opens dired on the current directory, M-j uses the input as typed.
+(use-package icomplete
+  :ensure nil
   :config
-  (setq ido-case-fold t
-        ido-use-faces t
-        ido-enable-flex-matching t
-        ido-use-virtual-buffers t
-        ido-auto-merge-work-directories-length -1)
+  ;; Ignore case, as ido-case-fold did
+  (setq completion-ignore-case t
+        read-file-name-completion-ignore-case t)
+  (fido-vertical-mode 1))
 
-  (ido-mode)
-  (ido-everywhere)
-)
+;; Replaces ido's virtual buffers: remember recently opened files, and open
+;; one of them with C-x C-r.
+(use-package recentf
+  :ensure nil
+  :demand t
+  :bind ("C-x C-r" . recentf-open)
+  :config
+  (recentf-mode 1))
 
 ;;-----------------------------------------------------------------------------
 ;; Auto completion, yasnippet,
