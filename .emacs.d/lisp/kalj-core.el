@@ -53,10 +53,6 @@
   (set-cursor-color "black")
   )
 
-;; Colour theme. Built-in themes: M-x load-theme TAB lists them all.
-;; Change themes for the session with M-x switch-theme (C-c T).
-(load-theme 'leuven-dark t)
-
 (setq-default truncate-partial-width-windows nil)
 
 (setq scroll-conservatively 5)
