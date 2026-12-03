@@ -40,15 +40,16 @@
 ;; rope/ropemacs/pymacs, etc
 ;;-----------------------------------------------------------------------------
 
+;; Snippets are enabled per buffer in programming and text modes, instead of
+;; globally at startup. Personal snippets in ~/.emacs.d/snippets are found
+;; automatically, since that directory is in yas-snippet-dirs by default.
 (use-package yasnippet
+  :hook ((prog-mode text-mode) . yas-minor-mode)
   :config
+  (yas-reload-all))
 
-  (yas-global-mode 1)
-  ; personal snippets
-  (add-to-list #'yas-snippet-dirs "~/.emacs.d/snippets")
-  )
-
-(use-package yasnippet-snippets)
+(use-package yasnippet-snippets
+  :after yasnippet)
 
 ;;-----------------------------------------------------------------------------
 ;; In-buffer completion popup: corfu
