@@ -15,6 +15,16 @@
   (evil-mode 1)
 
   (setq evil-want-fine-undo t)
+
+  ;; / and ? use evil's own search, as in vim: matches stay highlighted, and
+  ;; n/N, * and :s//new/ all use the last search. (Emacs's isearch, the
+  ;; default, behaves differently.) M-s l shows all matching lines in a list
+  ;; (consult-line, see kalj-completion.el).
+  (evil-select-search-module 'evil-search-module 'evil-search)
+  ;; ESC in normal state (and C-å) also clears the search highlights, like
+  ;; :noh. Both run evil-force-normal-state.
+  (advice-add 'evil-force-normal-state :after #'evil-ex-nohighlight)
+
   ;; Make horizontal movement cross lines
   (setq-default evil-cross-lines t)
 

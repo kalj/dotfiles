@@ -1,4 +1,4 @@
-;;; kalj-completion.el --- which-key, fido, recentf, yasnippet, corfu -*- lexical-binding: t -*-
+;;; kalj-completion.el --- which-key, fido, recentf, consult, yasnippet, corfu -*- lexical-binding: t -*-
 
 ;; Split verbatim from the old ~/.emacs; loaded from ~/.emacs.d/init.el.
 
@@ -34,6 +34,39 @@
   :bind ("C-x C-r" . recentf-open)
   :config
   (recentf-mode 1))
+
+;;-----------------------------------------------------------------------------
+;; consult: search and navigation commands with live preview
+;;-----------------------------------------------------------------------------
+
+;; Mostly drop-in replacements for built-in commands, previewing the
+;; candidate under the cursor as you move through the list.
+;;   C-x b     buffers, recent files and bookmarks in one list
+;;   C-c p b   buffers in the current project
+;;   M-y       pick from the kill ring
+;;   M-g g     go to line        M-g i  imenu (functions, classes, ...)
+;;   M-g e     compile errors    M-g f  eglot/flymake diagnostics
+;;   M-s l     lines in buffer   M-s r  ripgrep in project (needs rg)
+;;   M-s g     git grep          M-s f  find file by name
+;; M-. and M-? (eglot/xref) also show their results with preview.
+(use-package consult
+  :bind (("C-x b"   . consult-buffer)
+         ("C-x 4 b" . consult-buffer-other-window)
+         ("M-y"     . consult-yank-pop)
+         ("M-g g"   . consult-goto-line)
+         ("M-g M-g" . consult-goto-line)
+         ("M-g i"   . consult-imenu)
+         ("M-g e"   . consult-compile-error)
+         ("M-g f"   . consult-flymake)
+         ("M-s l"   . consult-line)
+         ("M-s r"   . consult-ripgrep)
+         ("M-s g"   . consult-git-grep)
+         ("M-s f"   . consult-find))
+  :init
+  ;; In project.el's map, so it works under both C-x p and C-c p.
+  (define-key project-prefix-map (kbd "b") #'consult-project-buffer)
+  (setq xref-show-xrefs-function #'consult-xref
+        xref-show-definitions-function #'consult-xref))
 
 ;;-----------------------------------------------------------------------------
 ;; Auto completion, yasnippet,

@@ -62,6 +62,12 @@ and SMTP-PORT describe the server used to send mail."
            (smtpmail-smtp-service . ,smtp-port)
            (mu4e-user-mail-address-list . (,address)))))
 
+(defun kalj/mu4e-goto-message-maildir ()
+  "Show the maildir (folder) that the message at point is in."
+  (interactive)
+  (let ((maildir (mu4e-message-field (mu4e-message-at-point) :maildir)))
+    (mu4e-search (format "maildir:\"%s\"" maildir))))
+
 (use-package mu4e
   :ensure nil
   :bind ("C-c m" . mu4e)
@@ -141,6 +147,12 @@ and SMTP-PORT describe the server used to send mail."
                                  :drafts "/gmail2/[Gmail].Drafts"
                                  :trash "/gmail2/[Gmail].Trash"
                                  :smtp-server "smtp.gmail.com")))
+
+  ;; gJ opens the folder of the message at point, in the message list and in
+  ;; the message view. (J, from evil-collection, asks which folder to open.)
+  (evil-define-key 'normal mu4e-headers-mode-map "gJ" #'kalj/mu4e-goto-message-maildir)
+  (evil-define-key 'normal mu4e-view-mode-map "gJ" #'kalj/mu4e-goto-message-maildir)
+
   (defun mu4e-message-contact-field-matches-me-current (msg cfield)
     (cl-find-if (lambda (cell) (mu4e-current-personal-address-p (cdr cell)))
                 (mu4e-message-field msg cfield)))
