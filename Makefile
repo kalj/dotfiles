@@ -8,7 +8,7 @@ HOMEFILES=.bashrc .dircolors .inputrc .screenrc .templates \
 		.xmonad .vimperatorrc .vimrc .viper \
 		.gitconfig .aspell.en.pws .aspell.en.prepl .aspell.sv.pws \
 		.aspell.sv.prepl .ncmpcpp .gdbinit .gdbscripts \
-		.offlineimaprc .offlineimap.py
+		.offlineimaprc .offlineimap.py .mbsyncrc .mailcred
 
 EMACSFILES=early-init.el init.el lisp plugins snippets
 VIMFILES=plugin
