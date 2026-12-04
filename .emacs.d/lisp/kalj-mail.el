@@ -73,7 +73,10 @@ and SMTP-PORT describe the server used to send mail."
   :bind ("C-c m" . mu4e)
   :config
   (setq mu4e-debug 't
-        mu4e-get-mail-command "offlineimap"
+        mu4e-get-mail-command "mbsync -a"
+        ;; mbsync keeps track of messages by file name, so a message moved to
+        ;; another folder must get a new file name, or mbsync gets confused.
+        mu4e-change-filenames-when-moving t
         mu4e-view-show-addresses t
         mu4e-compose-format-flowed t
         mu4e-headers-include-related nil
