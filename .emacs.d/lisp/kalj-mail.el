@@ -32,7 +32,7 @@
 (defvar kalj/mail-spam-and-trash
   '("/gmail/[Gmail].Spam" "/gmail2/[Gmail].Spam" "/hpc/Spam"
     "/gmail/[Gmail].Trash" "/gmail2/[Gmail].Trash"
-    "/main/INBOX.Trash" "/hpc/Trash" "/ubertek/INBOX.Trash")
+    "/main/Trash" "/hpc/Trash" "/ubertek/Trash")
   "Folders left out of the \"Unread messages\" bookmark.")
 
 (defun kalj/maildir-query (maildirs)
@@ -124,14 +124,14 @@ and SMTP-PORT describe the server used to send mail."
   (setq mu4e-contexts
         (list
          (kalj/mu4e-make-context "main" kalj-mail-address
-                                 :sent "/main/INBOX.Sent"
-                                 :drafts "/main/INBOX.Drafts"
-                                 :trash "/main/INBOX.Trash"
+                                 :sent "/main/Sent"
+                                 :drafts "/main/Drafts"
+                                 :trash "/main/Trash"
                                  :smtp-server "mailcluster.loopia.se")
          (kalj/mu4e-make-context "ubertek" ubertek-mail-address
-                                 :sent "/ubertek/INBOX.Sent"
-                                 :drafts "/ubertek/INBOX.Drafts"
-                                 :trash "/ubertek/INBOX.Trash"
+                                 :sent "/ubertek/Sent"
+                                 :drafts "/ubertek/Drafts"
+                                 :trash "/ubertek/Trash"
                                  :smtp-server "mailcluster.loopia.se")
          (kalj/mu4e-make-context "hpc" hpc-mail-address
                                  :sent "/hpc/Sent"
