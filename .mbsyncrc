@@ -4,9 +4,11 @@
 # Addresses and passwords come from ~/.email_addresses and ~/.authinfo via
 # ~/.mailcred, so none of them are in this file.
 #
-# Folder names on disk match the layout offlineimap used, so mu4e's folders,
-# shortcuts and bookmarks stay the same: Flatten "." turns a server folder
-# such as "[Gmail]/Sent Mail" into the directory "[Gmail].Sent Mail".
+# Folder names on disk: Flatten "." turns a server folder such as
+# "[Gmail]/Sent Mail" into the directory "[Gmail].Sent Mail". Loopia
+# (main, ubertek) keeps folders under INBOX ("INBOX.Sent") and announces
+# "INBOX." as the prefix for personal folders, so mbsync leaves it out:
+# they end up as Sent, Drafts, Trash. mu4e's config uses these names.
 #
 # Every account uses the same sync settings:
 #   Patterns *          all folders (Gmail: except All Mail and Important,
