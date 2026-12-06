@@ -39,28 +39,57 @@
   "Return a mu query matching any of MAILDIRS."
   (mapconcat (lambda (m) (concat "maildir:" m)) maildirs " OR "))
 
-(cl-defun kalj/mu4e-make-context (name address &key sent drafts trash smtp-server
-                                       (smtp-stream 'starttls) (smtp-port 587))
+(require 'auth-source)
+
+(defun kalj/smtp-settings (address)
+  "Return (SERVER PORT STREAM) for sending mail from ADDRESS.
+SERVER and PORT come from the ~/.authinfo line with \"login ADDRESS\"
+and an SMTP port (587 or 465), so the server is only set there:
+  machine smtp.example.com login ADDRESS port 587 password ...
+STREAM follows from the port: SSL for 465, STARTTLS otherwise."
+  (let ((entry (car (auth-source-search
+                     :user address
+                     :port '("587" "465" "submission" "smtps")
+                     :require '(:host :port)
+                     :max 1))))
+    (if (null entry)
+        (progn
+          (display-warning
+           'kalj-mail
+           (format "No SMTP server for %s in ~/.authinfo; Emacs will ask when sending"
+                   address))
+          (list nil 587 'starttls))
+      (let* ((port-name (format "%s" (plist-get entry :port)))
+             (port (pcase port-name
+                     ("submission" 587)
+                     ("smtps" 465)
+                     (_ (string-to-number port-name)))))
+        (list (plist-get entry :host)
+              port
+              (if (= port 465) 'ssl 'starttls))))))
+
+(cl-defun kalj/mu4e-make-context (name address &key sent drafts trash)
   "Make a mu4e context NAME for ADDRESS.
-SENT, DRAFTS and TRASH are maildir paths.  SMTP-SERVER, SMTP-STREAM
-and SMTP-PORT describe the server used to send mail."
-  (make-mu4e-context
-   :name name
-   :enter-func (lambda () (mu4e-message (concat "Entering context " name)))
-   :leave-func (lambda () (mu4e-message (concat "Leaving context " name)))
-   :match-func (lambda (msg)
-                 (when msg
-                   (mu4e-message-contact-field-matches
-                    msg '(:from :to :cc :bcc) address)))
-   :vars `((user-mail-address . ,address)
-           (mu4e-sent-folder . ,sent)
-           (mu4e-drafts-folder . ,drafts)
-           (mu4e-trash-folder . ,trash)
-           (smtpmail-smtp-user . ,address)
-           (smtpmail-smtp-server . ,smtp-server)
-           (smtpmail-stream-type . ,smtp-stream)
-           (smtpmail-smtp-service . ,smtp-port)
-           (mu4e-user-mail-address-list . (,address)))))
+SENT, DRAFTS and TRASH are maildir paths.  The SMTP server and port
+are looked up in ~/.authinfo, see `kalj/smtp-settings'."
+  (pcase-let ((`(,smtp-server ,smtp-port ,smtp-stream) (kalj/smtp-settings address)))
+   (make-mu4e-context
+    :name name
+    :enter-func (lambda () (mu4e-message (concat "Entering context " name)))
+    :leave-func (lambda () (mu4e-message (concat "Leaving context " name)))
+    :match-func (lambda (msg)
+                  (when msg
+                    (mu4e-message-contact-field-matches
+                     msg '(:from :to :cc :bcc) address)))
+    :vars `((user-mail-address . ,address)
+            (mu4e-sent-folder . ,sent)
+            (mu4e-drafts-folder . ,drafts)
+            (mu4e-trash-folder . ,trash)
+            (smtpmail-smtp-user . ,address)
+            (smtpmail-smtp-server . ,smtp-server)
+            (smtpmail-stream-type . ,smtp-stream)
+            (smtpmail-smtp-service . ,smtp-port)
+            (mu4e-user-mail-address-list . (,address))))))
 
 (defun kalj/mu4e-goto-message-maildir ()
   "Show the maildir (folder) that the message at point is in."
@@ -126,30 +155,23 @@ and SMTP-PORT describe the server used to send mail."
          (kalj/mu4e-make-context "main" kalj-mail-address
                                  :sent "/main/Sent"
                                  :drafts "/main/Drafts"
-                                 :trash "/main/Trash"
-                                 :smtp-server "mailcluster.loopia.se")
+                                 :trash "/main/Trash")
          (kalj/mu4e-make-context "ubertek" ubertek-mail-address
                                  :sent "/ubertek/Sent"
                                  :drafts "/ubertek/Drafts"
-                                 :trash "/ubertek/Trash"
-                                 :smtp-server "mailcluster.loopia.se")
+                                 :trash "/ubertek/Trash")
          (kalj/mu4e-make-context "hpc" hpc-mail-address
                                  :sent "/hpc/Sent"
                                  :drafts "/hpc/Drafts"
-                                 :trash "/hpc/Trash"
-                                 :smtp-server "smtp01.binero.se"
-                                 :smtp-stream 'ssl
-                                 :smtp-port 465)
+                                 :trash "/hpc/Trash")
          (kalj/mu4e-make-context "gmail" gmail-mail-address
                                  :sent "/gmail/[Gmail].Sent Mail"
                                  :drafts "/gmail/[Gmail].Drafts"
-                                 :trash "/gmail/[Gmail].Trash"
-                                 :smtp-server "smtp.gmail.com")
+                                 :trash "/gmail/[Gmail].Trash")
          (kalj/mu4e-make-context "qgmail" qgmail-mail-address
                                  :sent "/gmail2/[Gmail].Sent Mail"
                                  :drafts "/gmail2/[Gmail].Drafts"
-                                 :trash "/gmail2/[Gmail].Trash"
-                                 :smtp-server "smtp.gmail.com")))
+                                 :trash "/gmail2/[Gmail].Trash")))
 
   ;; gJ opens the folder of the message at point, in the message list and in
   ;; the message view. (J, from evil-collection, asks which folder to open.)
