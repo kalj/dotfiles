@@ -1,0 +1,477 @@
+#!/usr/bin/env python3
+"""Fast mail sync: run mbsync only on the folders that changed.
+
+Usage: ~/.mail-sync [-n] [--full] [CHANNEL ...]
+
+  CHANNEL    mbsync channels to sync (default: all channels in ~/.mbsyncrc)
+  --full     sync every folder (plain `mbsync CHANNEL`)
+  -n         dry run: show which folders would be synced, but don't sync
+
+A full mbsync run asks the server about every folder, one at a time, which
+takes long for accounts with many folders. This script instead, per channel
+and for all channels in parallel:
+
+ 1. asks the server for the status of all folders in one LIST-STATUS request
+    (with CONDSTORE, HIGHESTMODSEQ changes on any change, flags included),
+ 2. compares it with the status saved after the previous run,
+ 3. finds local folders changed since mbsync last synced them (their cur/ or
+    new/ directory is newer than mbsync's .mbsyncstate file in the folder),
+ 4. runs mbsync on just those folders, e.g. mbsync 'main:INBOX<newline>Sent'.
+
+It falls back to a full sync of a channel when there is nothing to compare
+with yet, once every 24 hours as a safety net, when the server lacks
+LIST-STATUS, and when a changed folder's name has non-ASCII characters or
+"&" (to avoid getting mbsync's spelling of it wrong).
+
+Account settings (host, login, folder layout, Patterns) are read from
+~/.mbsyncrc. The status is saved in ~/.local/state/mail-sync/.
+"""
+
+import argparse
+import concurrent.futures
+import fcntl
+import imaplib
+import json
+import os
+import re
+import shlex
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+MBSYNCRC = Path.home() / ".mbsyncrc"
+STATE_DIR = Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local/state")) / "mail-sync"
+FULL_SYNC_INTERVAL = 24 * 3600   # seconds between safety-net full syncs
+LOCK_TIMEOUT = 600               # seconds to wait for another run on the same channel
+IMAP_TIMEOUT = 60                # seconds for network operations
+
+
+class SyncError(Exception):
+    pass
+
+
+# ---------------------------------------------------------------------------
+# ~/.mbsyncrc
+# ---------------------------------------------------------------------------
+
+SECTION_KEYWORDS = {"IMAPAccount", "IMAPStore", "MaildirStore", "Channel", "Group"}
+
+
+def parse_mbsyncrc(text):
+    """Return {(kind, name): {option: [value, ...]}} for every section."""
+    sections, current = {}, None
+    for raw in text.splitlines():
+        line = raw.strip()
+        if not line:
+            current = None          # an empty line ends a section
+            continue
+        if line.startswith("#"):
+            continue
+        key, _, value = line.partition(" ")
+        value = value.strip()
+        if key in SECTION_KEYWORDS:
+            current = sections.setdefault((key, value), {})
+        elif current is not None:
+            current.setdefault(key, []).append(value)
+    return sections
+
+
+def option(opts, key, default=None):
+    """First value of an option, unquoted ("a b" -> a b)."""
+    if key not in opts:
+        return default
+    words = shlex.split(opts[key][0])
+    return " ".join(words) if words else default
+
+
+def store_ref(value):
+    """':main-remote:' -> ('main-remote', '')"""
+    m = re.fullmatch(r":([^:]+):(.*)", value.strip())
+    if not m:
+        raise SyncError(f"can't parse store reference {value!r}")
+    return m.group(1), m.group(2)
+
+
+class Channel:
+    def __init__(self, name, sections):
+        opts = sections[("Channel", name)]
+        self.name = name
+        far, far_box = store_ref(opts.get("Far", opts.get("Master", [""]))[0])
+        near, near_box = store_ref(opts.get("Near", opts.get("Slave", [""]))[0])
+        # A channel pinned to one mailbox (":store:box") can't be split up.
+        self.splittable = not far_box and not near_box
+
+        self.patterns = []
+        for key in ("Patterns", "Pattern"):
+            for value in opts.get(key, []):
+                self.patterns += shlex.split(value)
+
+        imap = sections.get(("IMAPStore", far), {})
+        account = sections.get(("IMAPAccount", option(imap, "Account", "")), {})
+
+        def imap_opt(key, default=None):
+            return option(imap, key, option(account, key, default))
+
+        self.host = imap_opt("Host")
+        self.user = imap_opt("User")
+        self.user_cmd = imap_opt("UserCmd")
+        self.password = imap_opt("Pass")
+        self.pass_cmd = imap_opt("PassCmd")
+        self.tls = (imap_opt("TLSType") or imap_opt("SSLType") or "STARTTLS").upper()
+        default_port = 993 if self.tls == "IMAPS" else 143
+        self.port = int(imap_opt("Port", default_port))
+        self.imap_path = imap_opt("Path")          # explicit prefix, if any
+
+        maildir = sections.get(("MaildirStore", near), {})
+        self.path = Path(os.path.expanduser(option(maildir, "Path", "")))
+        inbox = option(maildir, "Inbox")
+        self.inbox = Path(os.path.expanduser(inbox)) if inbox else None
+        self.flatten = option(maildir, "Flatten")
+
+    # --- folder names ------------------------------------------------------
+
+    def included(self, box):
+        """Apply Patterns like mbsync: later matches take precedence."""
+        result = False
+        for pattern in self.patterns:
+            negate = pattern.startswith("!")
+            glob = pattern[1:] if negate else pattern
+            regex = "".join(".*" if c == "*" else "[^/]*" if c == "%" else re.escape(c)
+                            for c in glob)
+            if re.fullmatch(regex, box):
+                result = not negate
+        return result
+
+    def local_dir(self, box):
+        if box == "INBOX" and self.inbox:
+            return self.inbox
+        name = box.replace("/", self.flatten) if self.flatten else box
+        return self.path / name
+
+    def box_for_dir(self, directory):
+        if self.inbox and directory == self.inbox:
+            return "INBOX"
+        rel = directory.relative_to(self.path).as_posix()
+        return rel.replace(self.flatten, "/") if self.flatten else rel
+
+
+def load_channels(names):
+    sections = parse_mbsyncrc(MBSYNCRC.read_text())
+    available = [name for kind, name in sections if kind == "Channel"]
+    unknown = [n for n in names if n not in available]
+    if unknown:
+        sys.exit(f"mail-sync: unknown channel(s) {', '.join(unknown)}; "
+                 f"~/.mbsyncrc has {', '.join(available)}")
+    return [Channel(n, sections) for n in (names or available)]
+
+
+# ---------------------------------------------------------------------------
+# Server side: status of all folders in one request
+# ---------------------------------------------------------------------------
+
+def run_cmd(cmd):
+    return subprocess.run(["/bin/sh", "-c", cmd], check=True, capture_output=True,
+                          text=True, timeout=IMAP_TIMEOUT).stdout.strip()
+
+
+def imap_utf7_decode(raw):
+    """IMAP's modified UTF-7, e.g. b"Arkiv &AOQ-ldre" -> "Arkiv äldre"."""
+    out, i = [], 0
+    while i < len(raw):
+        if raw[i:i + 1] == b"&":
+            end = raw.find(b"-", i)
+            if end < 0:
+                out.append(raw[i:].decode("ascii", "replace"))
+                break
+            chunk = raw[i + 1:end]
+            try:
+                out.append("&" if not chunk else
+                           (b"+" + chunk.replace(b",", b"/") + b"-").decode("utf-7"))
+            except UnicodeDecodeError:
+                out.append(raw[i:end + 1].decode("ascii", "replace"))
+            i = end + 1
+        else:
+            out.append(raw[i:i + 1].decode("ascii", "replace"))
+            i += 1
+    return "".join(out)
+
+
+QUOTED = rb'"((?:[^"\\]|\\.)*)"'
+
+
+def unquote(m_quoted, m_atom):
+    if m_quoted is not None:
+        return re.sub(rb"\\(.)", rb"\1", m_quoted)
+    return m_atom
+
+
+def parse_untagged(items, head_re):
+    """Yield (head match, name bytes) for LIST/STATUS lines, handling literals.
+
+    imaplib gives a line as bytes, or, when the mailbox name is sent as a
+    literal, as a tuple (b'... {17}', b'name') followed by the rest of the line."""
+    pending = None
+    for item in items:
+        if isinstance(item, tuple):
+            pending = item
+            continue
+        if not item and pending is None:
+            continue
+        if pending is not None:
+            head, name = pending[0], pending[1]
+            pending = None
+            m = head_re.match(head.rsplit(b"{", 1)[0] + b'""' + b" " + item)
+            if m:
+                yield m, name
+            continue
+        m = head_re.match(item)
+        if m:
+            yield m, unquote(m.group("q"), m.group("a"))
+
+
+LIST_RE = re.compile(rb'\((?P<flags>[^)]*)\)\s+(?:"(?P<delim>(?:[^"\\]|\\.))"|NIL)\s+'
+                     rb'(?:' + QUOTED.replace(b"(", b"(?P<q>", 1) + rb'|(?P<a>\S+))')
+STATUS_RE = re.compile(rb'(?:' + QUOTED.replace(b"(", b"(?P<q>", 1) + rb'|(?P<a>[^\s(]+))'
+                       rb'\s+\((?P<values>[^)]*)\)')
+
+
+def unsafe_name(box):
+    """Names whose exact spelling in mbsync isn't certain (non-ASCII, or "&",
+    which IMAP uses to encode non-ASCII). Changes there get a full sync."""
+    return not box.isascii() or "&" in box
+
+
+def server_status(ch):
+    """Return ({box: status}, status items)."""
+    cls = imaplib.IMAP4_SSL if ch.tls == "IMAPS" else imaplib.IMAP4
+    imap = cls(ch.host, ch.port, timeout=IMAP_TIMEOUT)
+    try:
+        if ch.tls == "STARTTLS":
+            imap.starttls()
+        user = ch.user or run_cmd(ch.user_cmd.lstrip("+"))
+        password = ch.password or run_cmd(ch.pass_cmd.lstrip("+"))
+        imap.login(user, password)
+
+        _, cap = imap.capability()
+        caps = set(cap[0].decode().upper().split())
+        if "LIST-STATUS" not in caps:
+            raise SyncError("server doesn't support LIST-STATUS")
+        items = "UIDVALIDITY UIDNEXT MESSAGES " + (
+            "HIGHESTMODSEQ" if "CONDSTORE" in caps else "UNSEEN")
+
+        # The prefix mbsync leaves out of folder names: Path if set, else the
+        # server's personal namespace (e.g. "INBOX." on Loopia, "" on Gmail).
+        prefix = ch.imap_path
+        if prefix is None:
+            prefix = ""
+            if "NAMESPACE" in caps:
+                _, ns = imap.namespace()
+                m = re.match(rb'\(\(' + QUOTED, ns[0] or b"")
+                if m:
+                    prefix = imap_utf7_decode(unquote(m.group(1), None))
+
+        typ, _ = imap._simple_command("LIST", '""', '"*"', "RETURN", f"(STATUS ({items}))")
+        if typ != "OK":
+            raise SyncError("LIST-STATUS request failed")
+        lists = imap.untagged_responses.pop("LIST", [])
+        statuses = imap.untagged_responses.pop("STATUS", [])
+    finally:
+        try:
+            imap.logout()
+        except Exception:
+            pass
+
+    folders = {}
+    for m, raw in parse_untagged(lists, LIST_RE):
+        flags = m.group("flags").lower()
+        if b"\\noselect" in flags or b"\\nonexistent" in flags:
+            continue
+        folders[raw] = (m.group("delim") or b"").decode()
+
+    values = {}
+    for m, raw in parse_untagged(statuses, STATUS_RE):
+        tokens = m.group("values").split()
+        values[raw] = {tokens[i].decode().upper(): int(tokens[i + 1])
+                       for i in range(0, len(tokens) - 1, 2)}
+
+    boxes = {}
+    for raw, delim in folders.items():
+        name = imap_utf7_decode(raw)
+        if name.upper() == "INBOX":
+            box = "INBOX"
+        elif name.startswith(prefix):
+            box = name[len(prefix):]
+            if delim:
+                box = box.replace(delim, "/")
+        else:
+            continue                # outside the namespace mbsync uses
+        if not box or not ch.included(box):
+            continue
+        boxes[box] = values.get(raw, {})
+    return boxes, items
+
+
+# ---------------------------------------------------------------------------
+# Local side: folders changed since mbsync last synced them
+# ---------------------------------------------------------------------------
+
+def maildirs(ch):
+    found = set()
+    if ch.inbox and (ch.inbox / "cur").is_dir():
+        found.add(ch.inbox)
+    if ch.path.is_dir():
+        for root, dirs, _ in os.walk(ch.path):
+            if "cur" in dirs and "new" in dirs:
+                found.add(Path(root))
+            # Don't descend into cur/new/tmp: they hold the messages, not folders.
+            dirs[:] = [d for d in dirs if d not in ("cur", "new", "tmp")]
+    return found
+
+
+def locally_changed(ch):
+    """Boxes whose local folder changed after mbsync's last sync of it."""
+    changed = set()
+    for directory in maildirs(ch):
+        state = directory / ".mbsyncstate"
+        try:
+            synced = state.stat().st_mtime_ns
+        except FileNotFoundError:
+            changed.add(ch.box_for_dir(directory))      # never synced: new folder
+            continue
+        newest = max((directory / sub).stat().st_mtime_ns for sub in ("cur", "new"))
+        if newest > synced:
+            changed.add(ch.box_for_dir(directory))
+    return {box for box in changed if ch.included(box)}
+
+
+# ---------------------------------------------------------------------------
+# One channel
+# ---------------------------------------------------------------------------
+
+class ChannelLock:
+    def __init__(self, name):
+        STATE_DIR.mkdir(parents=True, exist_ok=True)
+        self.file = open(STATE_DIR / f"{name}.lock", "w")
+
+    def __enter__(self):
+        deadline = time.monotonic() + LOCK_TIMEOUT
+        while True:
+            try:
+                fcntl.flock(self.file, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                return self
+            except BlockingIOError:
+                if time.monotonic() > deadline:
+                    raise SyncError("another sync of this channel is still running")
+                time.sleep(0.5)
+
+    def __exit__(self, *exc):
+        fcntl.flock(self.file, fcntl.LOCK_UN)
+        self.file.close()
+
+
+def run_mbsync(target):
+    result = subprocess.run(["mbsync", "-q", target], capture_output=True, text=True)
+    if result.returncode != 0:
+        details = (result.stderr or result.stdout).strip()
+        raise SyncError(f"mbsync failed: {details}" if details else "mbsync failed")
+
+
+def sync_channel(ch, full, dry_run):
+    start = time.monotonic()
+    state_file = STATE_DIR / f"{ch.name}.json"
+    with ChannelLock(ch.name):
+        try:
+            saved = json.loads(state_file.read_text())
+        except (FileNotFoundError, ValueError):
+            saved = {}
+
+        reason = None
+        if full:
+            reason = "requested"
+        elif not saved:
+            reason = "no previous status"
+        elif time.time() - saved.get("last_full", 0) > FULL_SYNC_INTERVAL:
+            reason = "daily safety net"
+        elif not ch.splittable:
+            reason = "channel is pinned to one mailbox"
+
+        status_error = None
+        try:
+            boxes, items = server_status(ch)
+        except (SyncError, imaplib.IMAP4.error, OSError, subprocess.SubprocessError) as e:
+            boxes, items = None, None
+            status_error = f"couldn't get folder status: {e}"
+            reason = reason or status_error
+
+        changed = set()
+        if reason is None:
+            if saved.get("items") != items:
+                reason = "status items changed"
+            else:
+                old = saved.get("boxes", {})
+                changed = {b for b, status in boxes.items() if old.get(b) != status}
+                changed |= locally_changed(ch)
+                if any(unsafe_name(b) for b in changed):
+                    reason = "changed folder with a non-ASCII name"
+
+        if reason:
+            what = f"full sync ({reason})"
+            if status_error and status_error != reason:
+                what += f"; {status_error}"
+        elif changed:
+            what = f"{len(changed)} changed: {', '.join(sorted(changed))}"
+        else:
+            what = "no changes"
+
+        if not dry_run:
+            if reason:
+                run_mbsync(ch.name)
+            elif changed:
+                run_mbsync(ch.name + ":" + "\n".join(sorted(changed)))
+
+            # Save the status seen *before* syncing. Changes made during the
+            # sync (including mbsync's own uploads) then show up next time,
+            # so nothing is missed; at worst a folder is synced once more.
+            if boxes is not None:
+                new_state = {"items": items, "boxes": boxes,
+                             "last_full": time.time() if reason else saved.get("last_full", 0)}
+                tmp = state_file.with_suffix(".tmp")
+                tmp.write_text(json.dumps(new_state))
+                tmp.replace(state_file)
+            elif reason and saved:
+                saved["last_full"] = time.time()
+                state_file.write_text(json.dumps(saved))
+
+    tag = " [dry run, nothing synced]" if dry_run else ""
+    return f"{ch.name}: {what}{tag} ({time.monotonic() - start:.1f} s)"
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    parser.add_argument("channels", nargs="*")
+    parser.add_argument("--full", action="store_true", help="sync every folder")
+    parser.add_argument("-n", "--dry-run", action="store_true",
+                        help="show what would be synced, don't sync")
+    args = parser.parse_args()
+
+    channels = load_channels(args.channels)
+    failed = False
+    with concurrent.futures.ThreadPoolExecutor(max_workers=len(channels)) as pool:
+        futures = {pool.submit(sync_channel, ch, args.full, args.dry_run): ch
+                   for ch in channels}
+        results = {}
+        for future in concurrent.futures.as_completed(futures):
+            ch = futures[future]
+            try:
+                results[ch.name] = future.result()
+            except Exception as e:      # report and keep going with the others
+                results[ch.name] = f"{ch.name}: ERROR: {e}"
+                failed = True
+    for ch in channels:
+        print(results[ch.name], file=sys.stderr if "ERROR" in results[ch.name] else sys.stdout)
+    sys.exit(1 if failed else 0)
+
+
+if __name__ == "__main__":
+    main()
