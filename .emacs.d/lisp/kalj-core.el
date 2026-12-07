@@ -84,19 +84,47 @@
 
 (setq-default tab-width my-basic-offset)
 
-;; trailing whitespaces are evil
-;; therefore, delete them on save
-;; BUT, only if .dir-local.el doesn't protest
+;; Trailing whitespace on save. dont-delete-trailing-whitespace decides:
+;;   ask (default) - if the buffer has any, ask whether to remove it
+;;   nil           - remove it without asking
+;;   t             - leave it alone
+;; Set it per project in .dir-locals.el, e.g.
+;;   ((nil . ((dont-delete-trailing-whitespace . nil))))
+;; Asking only happens in the modes listed in kalj/ask-trailing-whitespace-modes,
+;; since in some text formats trailing spaces matter (markdown line breaks,
+;; format=flowed mail), and not in buffers that are formatted on save.
 
-(defvar dont-delete-trailing-whitespace t)
+(defvar dont-delete-trailing-whitespace 'ask)
 (make-variable-buffer-local 'dont-delete-trailing-whitespace)
+(put 'dont-delete-trailing-whitespace 'safe-local-variable
+     (lambda (value) (memq value '(nil t ask))))
+
+(defvar kalj/ask-trailing-whitespace-modes '(prog-mode conf-mode)
+  "Modes (and modes derived from them) where saving asks about trailing whitespace.")
+
+(defvar-local kalj/trailing-whitespace-declined nil
+  "Non-nil once the user chose to keep trailing whitespace in this buffer.")
 
 (defun maybe-delete-trailing-whitespace ()
-  "Delete trailing whitespace if dont-delete-trailing-whitespace is unset."
-  (or dont-delete-trailing-whitespace
-       (progn
-     (delete-trailing-whitespace)
-     )))
+  "Remove trailing whitespace, ask about it, or leave it.
+See `dont-delete-trailing-whitespace'. Answering no keeps the
+whitespace and stops asking for the rest of this buffer's life."
+  (cond
+   ((null dont-delete-trailing-whitespace)
+    (delete-trailing-whitespace))
+   ((and (eq dont-delete-trailing-whitespace 'ask)
+         (not noninteractive)
+         (not kalj/trailing-whitespace-declined)
+         ;; A formatter run on save (apheleia: clang-format, black) removes
+         ;; trailing whitespace anyway, so don't ask in those buffers.
+         (not (bound-and-true-p apheleia-mode))
+         (apply #'derived-mode-p kalj/ask-trailing-whitespace-modes))
+    (let ((lines (how-many "[ \t]+$" (point-min) (point-max))))
+      (when (> lines 0)
+        (if (y-or-n-p (format "Remove trailing whitespace on %d line%s? "
+                              lines (if (= lines 1) "" "s")))
+            (delete-trailing-whitespace)
+          (setq kalj/trailing-whitespace-declined t)))))))
 
 (add-hook 'before-save-hook 'maybe-delete-trailing-whitespace)
 

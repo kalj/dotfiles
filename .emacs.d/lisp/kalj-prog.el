@@ -115,11 +115,21 @@
   (global-set-key (kbd "C-c p") project-prefix-map))
 
 ;;-----------------------------------------------------------------------------
-;; python formatting using apheleia + black
+;; formatting on save using apheleia: black for Python, clang-format for C/C++
 ;;-----------------------------------------------------------------------------
 
 (use-package apheleia
-  :hook ((python-mode python-ts-mode) . apheleia-mode))
+  :preface
+  (defun kalj/apheleia-if-clang-format ()
+    "Format on save, but only in projects that have a clang-format file.
+Without one, clang-format would reformat the whole file in its
+default style, which in someone else's project means huge diffs."
+    (when (and buffer-file-name
+               (or (locate-dominating-file buffer-file-name ".clang-format")
+                   (locate-dominating-file buffer-file-name "_clang-format")))
+      (apheleia-mode 1)))
+  :hook (((python-mode python-ts-mode) . apheleia-mode)
+         ((c-mode c++-mode c-ts-mode c++-ts-mode) . kalj/apheleia-if-clang-format)))
 
 ;;-----------------------------------------------------------------------------
 ;; writable grep buffers
