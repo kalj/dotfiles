@@ -92,7 +92,7 @@
 ;;   ((nil . ((dont-delete-trailing-whitespace . nil))))
 ;; Asking only happens in the modes listed in kalj/ask-trailing-whitespace-modes,
 ;; since in some text formats trailing spaces matter (markdown line breaks,
-;; format=flowed mail).
+;; format=flowed mail), and not in buffers that are formatted on save.
 
 (defvar dont-delete-trailing-whitespace 'ask)
 (make-variable-buffer-local 'dont-delete-trailing-whitespace)
@@ -115,6 +115,9 @@ whitespace and stops asking for the rest of this buffer's life."
    ((and (eq dont-delete-trailing-whitespace 'ask)
          (not noninteractive)
          (not kalj/trailing-whitespace-declined)
+         ;; A formatter run on save (apheleia: clang-format, black) removes
+         ;; trailing whitespace anyway, so don't ask in those buffers.
+         (not (bound-and-true-p apheleia-mode))
          (apply #'derived-mode-p kalj/ask-trailing-whitespace-modes))
     (let ((lines (how-many "[ \t]+$" (point-min) (point-max))))
       (when (> lines 0)
