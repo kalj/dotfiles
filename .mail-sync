@@ -2,10 +2,14 @@
 """Fast mail sync: run mbsync only on the folders that changed.
 
 Usage: ~/.mail-sync [-n] [--full] [CHANNEL ...]
+       ~/.mail-sync --watch [CHANNEL ...]
 
   CHANNEL    mbsync channels to sync (default: all channels in ~/.mbsyncrc)
   --full     sync every folder (plain `mbsync CHANNEL`)
   -n         dry run: show which folders would be synced, but don't sync
+  --watch    stay running: keep a connection to each inbox (IMAP IDLE) and
+             sync as soon as the server reports a change, then ask a running
+             mu4e to re-index (meant for the mail-sync-watch systemd service)
 
 A full mbsync run asks the server about every folder, one at a time, which
 takes long for accounts with many folders. This script instead, per channel
@@ -35,8 +39,11 @@ import json
 import os
 import re
 import shlex
+import shutil
+import socket
 import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -45,6 +52,8 @@ STATE_DIR = Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local/state"))
 FULL_SYNC_INTERVAL = 24 * 3600   # seconds between safety-net full syncs
 LOCK_TIMEOUT = 600               # seconds to wait for another run on the same channel
 IMAP_TIMEOUT = 60                # seconds for network operations
+IDLE_RESTART = 25 * 60           # --watch: renew IDLE before servers drop it (~30 min)
+RECONNECT_MIN, RECONNECT_MAX = 10, 300   # --watch: delay before reconnecting (doubles)
 
 
 class SyncError(Exception):
@@ -242,8 +251,8 @@ def unsafe_name(box):
     return not box.isascii() or "&" in box
 
 
-def server_status(ch):
-    """Return ({box: status}, status items)."""
+def connect(ch):
+    """Log in to the channel's IMAP server; return the connection."""
     cls = imaplib.IMAP4_SSL if ch.tls == "IMAPS" else imaplib.IMAP4
     imap = cls(ch.host, ch.port, timeout=IMAP_TIMEOUT)
     try:
@@ -252,7 +261,16 @@ def server_status(ch):
         user = ch.user or run_cmd(ch.user_cmd.lstrip("+"))
         password = ch.password or run_cmd(ch.pass_cmd.lstrip("+"))
         imap.login(user, password)
+    except BaseException:
+        imap.shutdown()
+        raise
+    return imap
 
+
+def server_status(ch):
+    """Return ({box: status}, status items)."""
+    imap = connect(ch)
+    try:
         _, cap = imap.capability()
         caps = set(cap[0].decode().upper().split())
         if "LIST-STATUS" not in caps:
@@ -447,15 +465,146 @@ def sync_channel(ch, full, dry_run):
     return f"{ch.name}: {what}{tag} ({time.monotonic() - start:.1f} s)"
 
 
+# ---------------------------------------------------------------------------
+# --watch: push mail via IMAP IDLE
+# ---------------------------------------------------------------------------
+
+CHANGE_RE = re.compile(rb"^\* (?:\d+ (?:EXISTS|EXPUNGE|FETCH)|VANISHED)\b", re.I)
+
+
+def log(message):
+    print(message, flush=True)
+
+
+def reindex_mu4e():
+    """Ask a running mu4e (Emacs server "mu4e", see kalj-mail.el) to re-index."""
+    emacsclient = shutil.which("emacsclient")
+    if not emacsclient:
+        return
+    try:
+        subprocess.run([emacsclient, "-s", "mu4e", "-e", "(progn (mu4e-update-index) t)"],
+                       capture_output=True, timeout=30)
+    except subprocess.SubprocessError:
+        pass        # mu4e not running: it indexes when it starts
+
+
+def sync_and_reindex(ch):
+    log(sync_channel(ch, False, False))
+    reindex_mu4e()
+
+
+def idle_once(imap):
+    """IDLE until the server reports a change, or IDLE_RESTART passes.
+
+    Returns True if something changed. Reads block without a timeout (a
+    timed-out read leaves Python's socket file unusable); a timer ends IDLE
+    by sending DONE, and TCP keepalive notices dead connections."""
+    tag = imap._new_tag()
+    imap.send(tag + b" IDLE\r\n")
+    while True:
+        line = imap.readline()
+        if not line:
+            raise imaplib.IMAP4.abort("connection closed")
+        if line.startswith(b"+"):
+            break
+        if line.startswith(tag):
+            raise SyncError(f"server refused IDLE: {line.decode(errors='replace').strip()}")
+
+    done_lock, done = threading.Lock(), [False]
+
+    def send_done():
+        with done_lock:
+            if not done[0]:
+                done[0] = True
+                imap.send(b"DONE\r\n")
+
+    timer = threading.Timer(IDLE_RESTART, send_done)
+    timer.daemon = True
+    timer.start()
+    changed = False
+    try:
+        imap.sock.settimeout(None)
+        while True:
+            line = imap.readline()
+            if not line:
+                raise imaplib.IMAP4.abort("connection closed")
+            if line.startswith(tag):
+                return changed
+            if line.upper().startswith(b"* BYE"):
+                raise imaplib.IMAP4.abort("server closed the connection")
+            if CHANGE_RE.match(line):
+                changed = True
+                send_done()         # end IDLE now; the reply ends the loop
+    finally:
+        timer.cancel()
+        imap.sock.settimeout(IMAP_TIMEOUT)
+
+
+def enable_keepalive(sock):
+    sock.setsockopt(socket.SOL_SOCKET, socket.SO_KEEPALIVE, 1)
+    for name, value in (("TCP_KEEPIDLE", 120), ("TCP_KEEPINTVL", 30), ("TCP_KEEPCNT", 4)):
+        if hasattr(socket, name):
+            sock.setsockopt(socket.IPPROTO_TCP, getattr(socket, name), value)
+
+
+def watch_channel(ch):
+    backoff = RECONNECT_MIN
+    while True:
+        imap = None
+        try:
+            imap = connect(ch)
+            _, cap = imap.capability()
+            if "IDLE" not in cap[0].decode().upper().split():
+                log(f"{ch.name}: server doesn't support IDLE; not watching "
+                    f"(mu4e still syncs every few minutes)")
+                return
+            enable_keepalive(imap.sock)
+            typ, _ = imap.select("INBOX", readonly=True)
+            if typ != "OK":
+                raise SyncError("can't open INBOX")
+            log(f"{ch.name}: watching INBOX")
+            sync_and_reindex(ch)        # catch up on anything missed while away
+            backoff = RECONNECT_MIN
+            while True:
+                if idle_once(imap):
+                    sync_and_reindex(ch)
+                else:
+                    imap.noop()
+        except Exception as e:
+            log(f"{ch.name}: {type(e).__name__}: {e}; reconnecting in {backoff} s")
+        finally:
+            if imap is not None:
+                try:
+                    imap.shutdown()
+                except Exception:
+                    pass
+        time.sleep(backoff)
+        backoff = min(backoff * 2, RECONNECT_MAX)
+
+
+def watch(channels):
+    threads = [threading.Thread(target=watch_channel, args=(ch,), daemon=True, name=ch.name)
+               for ch in channels]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("channels", nargs="*")
     parser.add_argument("--full", action="store_true", help="sync every folder")
     parser.add_argument("-n", "--dry-run", action="store_true",
                         help="show what would be synced, don't sync")
+    parser.add_argument("--watch", action="store_true",
+                        help="stay running and sync inboxes as soon as mail arrives")
     args = parser.parse_args()
 
     channels = load_channels(args.channels)
+    if args.watch:
+        watch(channels)
+        return
     failed = False
     with concurrent.futures.ThreadPoolExecutor(max_workers=len(channels)) as pool:
         futures = {pool.submit(sync_channel, ch, args.full, args.dry_run): ch

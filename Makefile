@@ -12,6 +12,7 @@ HOMEFILES=.bashrc .dircolors .inputrc .screenrc .templates \
 
 EMACSFILES=early-init.el init.el lisp plugins snippets
 VIMFILES=plugin
+SYSTEMDFILES=mail-sync-watch.service
 
 install:
 	@# Emacs ignores ~/.emacs.d/init.el while ~/.emacs exists, so drop the
@@ -21,6 +22,7 @@ install:
 	@python3 setup.py -timestamp ${TIMESTAMP} $(HOMEFILES)
 	@python3 setup.py -timestamp ${TIMESTAMP} -dir ".emacs.d" $(EMACSFILES)
 	@python3 setup.py -timestamp ${TIMESTAMP} -dir ".vim" $(VIMFILES)
+	@python3 setup.py -timestamp ${TIMESTAMP} -dir ".config/systemd/user" $(SYSTEMDFILES)
 
 LOCALBRANCH=$(shell hostname)-local
 

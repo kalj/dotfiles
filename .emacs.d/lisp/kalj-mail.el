@@ -178,6 +178,15 @@ are looked up in ~/.authinfo, see `kalj/smtp-settings'."
                                  :drafts "/gmail2/[Gmail].Drafts"
                                  :trash "/gmail2/[Gmail].Trash")))
 
+  ;; The mail-sync-watch service (~/.mail-sync --watch) syncs new mail as soon
+  ;; as it arrives and then asks mu4e to re-index, through an Emacs server
+  ;; named "mu4e" that is started here. If this Emacs already runs a server
+  ;; under another name, new mail shows up with the next 5-minute update.
+  (require 'server)
+  (unless (or (bound-and-true-p server-process) (server-running-p "mu4e"))
+    (setq server-name "mu4e")
+    (server-start))
+
   ;; After moving, deleting or flagging messages (x), sync in the background
   ;; so the changes reach the server within seconds. The short delay lets
   ;; several x in a row end up in one sync.
