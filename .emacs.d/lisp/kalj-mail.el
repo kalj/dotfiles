@@ -178,14 +178,49 @@ are looked up in ~/.authinfo, see `kalj/smtp-settings'."
                                  :drafts "/gmail2/[Gmail].Drafts"
                                  :trash "/gmail2/[Gmail].Trash")))
 
-  ;; The mail-sync-watch service (~/.mail-sync --watch) syncs new mail as soon
-  ;; as it arrives and then asks mu4e to re-index, through an Emacs server
-  ;; named "mu4e" that is started here. If this Emacs already runs a server
-  ;; under another name, new mail shows up with the next 5-minute update.
-  (require 'server)
-  (unless (or (bound-and-true-p server-process) (server-running-p "mu4e"))
-    (setq server-name "mu4e")
-    (server-start))
+  ;; Push mail: while mu4e runs, it keeps "~/.mail-sync --watch" running as a
+  ;; subprocess. The watcher keeps a connection to each inbox (IMAP IDLE),
+  ;; syncs as soon as mail arrives and then prints "reindex", on which mu4e
+  ;; re-indexes, so new mail shows up within seconds. The watcher stops when
+  ;; mu4e is quit or Emacs exits. Its output is in the buffer
+  ;; " *mail-sync-watch*" (with a leading space).
+  (defvar kalj/mail-watch-process nil)
+  (defvar kalj/mail-watch-partial "")
+  (defvar kalj/mail-watch-index-timer nil)
+
+  (defun kalj/mail-watch-filter (proc output)
+    (when (buffer-live-p (process-buffer proc))
+      (with-current-buffer (process-buffer proc)
+        (save-excursion
+          (goto-char (point-max))
+          (insert output))))
+    ;; Output can arrive in pieces; only look at complete lines.
+    (let* ((lines (split-string (concat kalj/mail-watch-partial output) "\n")))
+      (setq kalj/mail-watch-partial (car (last lines)))
+      (when (member "reindex" (butlast lines))
+        ;; Several accounts may report at once: re-index once, shortly after.
+        (when (timerp kalj/mail-watch-index-timer)
+          (cancel-timer kalj/mail-watch-index-timer))
+        (setq kalj/mail-watch-index-timer
+              (run-with-timer 1 nil #'mu4e-update-index)))))
+
+  (defun kalj/mail-watch-start (&rest _)
+    (unless (process-live-p kalj/mail-watch-process)
+      (setq kalj/mail-watch-partial ""
+            kalj/mail-watch-process
+            (make-process :name "mail-sync-watch"
+                          :buffer (get-buffer-create " *mail-sync-watch*")
+                          :command (list (expand-file-name "~/.mail-sync") "--watch")
+                          :filter #'kalj/mail-watch-filter
+                          :noquery t))))
+
+  (defun kalj/mail-watch-stop (&rest _)
+    (when (process-live-p kalj/mail-watch-process)
+      (delete-process kalj/mail-watch-process)))
+
+  (advice-add 'mu4e :after #'kalj/mail-watch-start)
+  (add-hook 'mu4e-main-mode-hook #'kalj/mail-watch-start)
+  (advice-add 'mu4e-quit :after #'kalj/mail-watch-stop)
 
   ;; After moving, deleting or flagging messages (x), sync in the background
   ;; so the changes reach the server within seconds. The short delay lets

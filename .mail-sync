@@ -8,8 +8,9 @@ Usage: ~/.mail-sync [-n] [--full] [CHANNEL ...]
   --full     sync every folder (plain `mbsync CHANNEL`)
   -n         dry run: show which folders would be synced, but don't sync
   --watch    stay running: keep a connection to each inbox (IMAP IDLE) and
-             sync as soon as the server reports a change, then ask a running
-             mu4e to re-index (meant for the mail-sync-watch systemd service)
+             sync as soon as the server reports a change. After each sync it
+             prints a line "reindex", on which mu4e re-indexes. mu4e starts
+             and stops the watcher itself (see kalj-mail.el).
 
 A full mbsync run asks the server about every folder, one at a time, which
 takes long for accounts with many folders. This script instead, per channel
@@ -39,7 +40,6 @@ import json
 import os
 import re
 import shlex
-import shutil
 import socket
 import subprocess
 import sys
@@ -476,21 +476,9 @@ def log(message):
     print(message, flush=True)
 
 
-def reindex_mu4e():
-    """Ask a running mu4e (Emacs server "mu4e", see kalj-mail.el) to re-index."""
-    emacsclient = shutil.which("emacsclient")
-    if not emacsclient:
-        return
-    try:
-        subprocess.run([emacsclient, "-s", "mu4e", "-e", "(progn (mu4e-update-index) t)"],
-                       capture_output=True, timeout=30)
-    except subprocess.SubprocessError:
-        pass        # mu4e not running: it indexes when it starts
-
-
 def sync_and_reindex(ch):
     log(sync_channel(ch, False, False))
-    reindex_mu4e()
+    log("reindex")      # tells mu4e (which runs the watcher) to re-index
 
 
 def idle_once(imap):
