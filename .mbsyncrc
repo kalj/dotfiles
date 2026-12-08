@@ -1,0 +1,154 @@
+# mbsync (isync) configuration: syncs five IMAP accounts into ~/.mail/<account>.
+#
+# Run: mbsync -a (all accounts) or mbsync <account>; mu4e runs mbsync -a.
+# Addresses and passwords come from ~/.email_addresses and ~/.authinfo via
+# ~/.mailcred, so none of them are in this file.
+#
+# Folder names on disk: Flatten "." turns a server folder such as
+# "[Gmail]/Sent Mail" into the directory "[Gmail].Sent Mail". Loopia
+# (main, ubertek) keeps folders under INBOX ("INBOX.Sent") and announces
+# "INBOX." as the prefix for personal folders, so mbsync leaves it out:
+# they end up as Sent, Drafts, Trash. mu4e's config uses these names.
+#
+# Every account uses the same sync settings:
+#   Patterns *          all folders (Gmail: except All Mail and Important,
+#                       which hold copies of messages from other folders)
+#   Create Both         new folders are created on both sides
+#   Expunge Both        deleted messages are removed on both sides
+#   SyncState *         sync state is kept in each local folder
+#   CopyArrivalDate     keep the original arrival dates
+
+# -----------------------------------------------------------------------------
+# main (Loopia)
+# -----------------------------------------------------------------------------
+
+IMAPAccount main
+Host mailcluster.loopia.se
+UserCmd "~/.mailcred user kalj"
+PassCmd "~/.mailcred pass kalj"
+TLSType IMAPS
+
+IMAPStore main-remote
+Account main
+
+MaildirStore main-local
+Path ~/.mail/main/
+Inbox ~/.mail/main/INBOX
+Flatten .
+
+Channel main
+Far :main-remote:
+Near :main-local:
+Patterns *
+Create Both
+Expunge Both
+SyncState *
+CopyArrivalDate yes
+
+# -----------------------------------------------------------------------------
+# ubertek (Loopia)
+# -----------------------------------------------------------------------------
+
+IMAPAccount ubertek
+Host mailcluster.loopia.se
+UserCmd "~/.mailcred user ubertek"
+PassCmd "~/.mailcred pass ubertek"
+TLSType IMAPS
+
+IMAPStore ubertek-remote
+Account ubertek
+
+MaildirStore ubertek-local
+Path ~/.mail/ubertek/
+Inbox ~/.mail/ubertek/INBOX
+Flatten .
+
+Channel ubertek
+Far :ubertek-remote:
+Near :ubertek-local:
+Patterns *
+Create Both
+Expunge Both
+SyncState *
+CopyArrivalDate yes
+
+# -----------------------------------------------------------------------------
+# hpc (Websupport)
+# -----------------------------------------------------------------------------
+
+IMAPAccount hpc
+Host imap.websupport.se
+UserCmd "~/.mailcred user hpc"
+PassCmd "~/.mailcred pass hpc"
+TLSType IMAPS
+
+IMAPStore hpc-remote
+Account hpc
+
+MaildirStore hpc-local
+Path ~/.mail/hpc/
+Inbox ~/.mail/hpc/INBOX
+Flatten .
+
+Channel hpc
+Far :hpc-remote:
+Near :hpc-local:
+Patterns *
+Create Both
+Expunge Both
+SyncState *
+CopyArrivalDate yes
+
+# -----------------------------------------------------------------------------
+# gmail (Gmail; needs an app password in ~/.authinfo)
+# -----------------------------------------------------------------------------
+
+IMAPAccount gmail
+Host imap.gmail.com
+UserCmd "~/.mailcred user 'k.*gmail'"
+PassCmd "~/.mailcred pass 'k.*gmail'"
+TLSType IMAPS
+
+IMAPStore gmail-remote
+Account gmail
+
+MaildirStore gmail-local
+Path ~/.mail/gmail/
+Inbox ~/.mail/gmail/INBOX
+Flatten .
+
+Channel gmail
+Far :gmail-remote:
+Near :gmail-local:
+Patterns * !"[Gmail]/All Mail" !"[Gmail]/Important"
+Create Both
+Expunge Both
+SyncState *
+CopyArrivalDate yes
+
+# -----------------------------------------------------------------------------
+# gmail2 (Gmail; needs an app password in ~/.authinfo)
+# -----------------------------------------------------------------------------
+
+IMAPAccount gmail2
+Host imap.gmail.com
+UserCmd "~/.mailcred user 'q.*gmail'"
+PassCmd "~/.mailcred pass 'q.*gmail'"
+TLSType IMAPS
+
+IMAPStore gmail2-remote
+Account gmail2
+
+MaildirStore gmail2-local
+Path ~/.mail/gmail2/
+Inbox ~/.mail/gmail2/INBOX
+Flatten .
+
+Channel gmail2
+Far :gmail2-remote:
+Near :gmail2-local:
+Patterns * !"[Gmail]/All Mail" !"[Gmail]/Important"
+Create Both
+Expunge Both
+SyncState *
+CopyArrivalDate yes

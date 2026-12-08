@@ -1,0 +1,53 @@
+#!/usr/bin/env python3
+"""Print a mail account's address or password, for mbsync's UserCmd/PassCmd.
+
+Usage: ~/.mailcred user REGEX
+       ~/.mailcred pass REGEX
+
+REGEX picks the first matching line in ~/.email_addresses. The password is
+the one on the first line in ~/.authinfo with "login <that address>".
+Same lookup as .offlineimap.py, so both tools use the same two files.
+"""
+
+import pathlib
+import re
+import sys
+
+HOME = pathlib.Path.home()
+
+
+def get_email_address(key):
+    for addr in (HOME / ".email_addresses").read_text().splitlines():
+        if re.search(key, addr):
+            return addr
+    return None
+
+
+def get_authinfo_password(login):
+    pattern = re.compile(rf"(?=.*login {re.escape(login)}\b).*password ([^ ]*)")
+    for row in (HOME / ".authinfo").read_text().splitlines():
+        if m := pattern.search(row):
+            return m.group(1)
+    return None
+
+
+def main():
+    if len(sys.argv) != 3 or sys.argv[1] not in ("user", "pass"):
+        sys.exit(__doc__)
+    what, key = sys.argv[1:]
+
+    address = get_email_address(key)
+    if address is None:
+        sys.exit(f"mailcred: no address matching '{key}' in ~/.email_addresses")
+    if what == "user":
+        print(address)
+        return
+
+    password = get_authinfo_password(address)
+    if password is None:
+        sys.exit(f"mailcred: no password for {address} in ~/.authinfo")
+    print(password)
+
+
+if __name__ == "__main__":
+    main()
