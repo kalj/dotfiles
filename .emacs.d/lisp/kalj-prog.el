@@ -66,9 +66,6 @@ A project can set its own `compile-command' in .dir-locals.el."
   ;; stays in view
   (setq compilation-scroll-output 'first-error)
 
-  ;; Save modified buffers before compiling without asking each one
-  (setq compilation-ask-about-save nil)
-
   (setq compile-command "ninja -k0 ")
 
   ;; Close the compilation window if there was no error at all.
