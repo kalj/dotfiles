@@ -3,14 +3,58 @@
 ;; Split verbatim from the old ~/.emacs; loaded from ~/.emacs.d/init.el.
 
 ;;-------------------------------------------------------------------
-;; compile code using f12 and f11
+;; compile code (C-c K: compile, C-c k: recompile)
 ;;-------------------------------------------------------------------
 
 (use-package compile
   :preface
-  (defun my-compile (dir)
-    (interactive "DIn directory ")
-    (let ((default-directory dir))
+  (defun kalj/find-build-dir ()
+    "Return the nearest ninja build directory for the current buffer, or nil.
+Looks in the current directory and its parents for a build.ninja file,
+either in the directory itself or in a subdirectory whose name starts
+with \"build\" (build/, build-debug/, build_release/, ...). If there
+are several such subdirectories, ask which one to use; the most
+recently built one is offered first."
+    (let* ((has-ninja
+            (lambda (dir) (file-exists-p (expand-file-name "build.ninja" dir))))
+           (build-dirs
+            (lambda (dir)
+              (seq-filter has-ninja (directory-files dir t "\\`build" t))))
+           (last-built
+            (lambda (dir)
+              (file-attribute-modification-time
+               (file-attributes
+                (let ((log (expand-file-name ".ninja_log" dir)))
+                  (if (file-exists-p log) log (expand-file-name "build.ninja" dir)))))))
+           (root (locate-dominating-file
+                  default-directory
+                  (lambda (dir)
+                    (or (funcall has-ninja dir) (funcall build-dirs dir))))))
+      (cond
+       ((null root) nil)
+       ((funcall has-ninja root) root)
+       (t
+        (let ((dirs (sort (funcall build-dirs root)
+                          (lambda (a b) (time-less-p (funcall last-built b)
+                                                     (funcall last-built a))))))
+          (file-name-as-directory
+           (if (cdr dirs)
+               (expand-file-name
+                (completing-read "Build directory: "
+                                 (mapcar #'file-name-nondirectory dirs)
+                                 nil t nil nil (file-name-nondirectory (car dirs)))
+                root)
+             (car dirs))))))))
+
+  (defun my-compile (&optional ask-dir)
+    "Run `compile' in the project's build directory.
+The directory is found with `kalj/find-build-dir'. With a prefix
+argument (C-u C-c K), or when no build directory is found, ask for it.
+A project can set its own `compile-command' in .dir-locals.el."
+    (interactive "P")
+    (let ((default-directory
+           (or (and (not ask-dir) (kalj/find-build-dir))
+               (read-directory-name "Build in directory: "))))
       (call-interactively #'compile)))
   :bind (( "C-c K" . my-compile)
          ( "C-c k" . recompile))
@@ -18,21 +62,27 @@
   ; skip anything but errors
   (setq compilation-skip-threshold 2)
 
-  (setq compilation-scroll-output t)
+  ;; Follow the output while building, but stop at the first error so it
+  ;; stays in view
+  (setq compilation-scroll-output 'first-error)
 
   (setq compile-command "ninja -k0 ")
 
   ;; Close the compilation window if there was no error at all.
-  (setq compilation-exit-message-function
-        (lambda (status code msg)
-          ;; If M-x compile exists with a 0
-          (when (and (eq status 'exit) (zerop code))
-            ;; then bury the *compilation* buffer, so that C-x b doesn't go there
-            (bury-buffer "*compilation*")
-            ;; and delete the window
-            (delete-window (get-buffer-window (get-buffer "*compilation*"))))
-          ;; Always return the anticipated result of compilation-exit-message-function
-          (cons msg code)))
+  (defun kalj/compilation-exit (status code msg)
+    "After a successful build, bury the output buffer and close its window.
+Runs in the compilation buffer. Only closes a window that actually
+shows the output, and never the last window of a frame."
+    (when (and (eq status 'exit) (zerop code))
+      (let* ((buffer (current-buffer))
+             (window (get-buffer-window buffer)))
+        ;; Bury it, so that C-x b doesn't offer it first
+        (bury-buffer buffer)
+        (when (and window (eq (window-deletable-p window) t))
+          (delete-window window))))
+    ;; Always return what compilation-exit-message-function is expected to
+    (cons msg code))
+  (setq compilation-exit-message-function #'kalj/compilation-exit)
   )
 
 ;;-----------------------------------------------------------------------------
