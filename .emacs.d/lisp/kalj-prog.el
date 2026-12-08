@@ -3,7 +3,7 @@
 ;; Split verbatim from the old ~/.emacs; loaded from ~/.emacs.d/init.el.
 
 ;;-------------------------------------------------------------------
-;; compile code using f12 and f11
+;; compile code (C-c K: compile, C-c k: recompile)
 ;;-------------------------------------------------------------------
 
 (use-package compile
@@ -23,16 +23,20 @@
   (setq compile-command "ninja -k0 ")
 
   ;; Close the compilation window if there was no error at all.
-  (setq compilation-exit-message-function
-        (lambda (status code msg)
-          ;; If M-x compile exists with a 0
-          (when (and (eq status 'exit) (zerop code))
-            ;; then bury the *compilation* buffer, so that C-x b doesn't go there
-            (bury-buffer "*compilation*")
-            ;; and delete the window
-            (delete-window (get-buffer-window (get-buffer "*compilation*"))))
-          ;; Always return the anticipated result of compilation-exit-message-function
-          (cons msg code)))
+  (defun kalj/compilation-exit (status code msg)
+    "After a successful build, bury the output buffer and close its window.
+Runs in the compilation buffer. Only closes a window that actually
+shows the output, and never the last window of a frame."
+    (when (and (eq status 'exit) (zerop code))
+      (let* ((buffer (current-buffer))
+             (window (get-buffer-window buffer)))
+        ;; Bury it, so that C-x b doesn't offer it first
+        (bury-buffer buffer)
+        (when (and window (eq (window-deletable-p window) t))
+          (delete-window window))))
+    ;; Always return what compilation-exit-message-function is expected to
+    (cons msg code))
+  (setq compilation-exit-message-function #'kalj/compilation-exit)
   )
 
 ;;-----------------------------------------------------------------------------
