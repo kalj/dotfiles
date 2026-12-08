@@ -39,7 +39,12 @@ A project can set its own `compile-command' in .dir-locals.el."
   ; skip anything but errors
   (setq compilation-skip-threshold 2)
 
-  (setq compilation-scroll-output t)
+  ;; Follow the output while building, but stop at the first error so it
+  ;; stays in view
+  (setq compilation-scroll-output 'first-error)
+
+  ;; Save modified buffers before compiling without asking each one
+  (setq compilation-ask-about-save nil)
 
   (setq compile-command "ninja -k0 ")
 
