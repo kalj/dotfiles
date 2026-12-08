@@ -11,17 +11,40 @@
   (defun kalj/find-build-dir ()
     "Return the nearest ninja build directory for the current buffer, or nil.
 Looks in the current directory and its parents for a build.ninja file,
-either in the directory itself or in a build/ subdirectory of it."
-    (let* ((has-ninja (lambda (dir) (file-exists-p (expand-file-name "build.ninja" dir))))
+either in the directory itself or in a subdirectory whose name starts
+with \"build\" (build/, build-debug/, build_release/, ...). If there
+are several such subdirectories, ask which one to use; the most
+recently built one is offered first."
+    (let* ((has-ninja
+            (lambda (dir) (file-exists-p (expand-file-name "build.ninja" dir))))
+           (build-dirs
+            (lambda (dir)
+              (seq-filter has-ninja (directory-files dir t "\\`build" t))))
+           (last-built
+            (lambda (dir)
+              (file-attribute-modification-time
+               (file-attributes
+                (let ((log (expand-file-name ".ninja_log" dir)))
+                  (if (file-exists-p log) log (expand-file-name "build.ninja" dir)))))))
            (root (locate-dominating-file
                   default-directory
                   (lambda (dir)
-                    (or (funcall has-ninja dir)
-                        (funcall has-ninja (expand-file-name "build" dir)))))))
-      (when root
-        (if (funcall has-ninja root)
-            root
-          (file-name-as-directory (expand-file-name "build" root))))))
+                    (or (funcall has-ninja dir) (funcall build-dirs dir))))))
+      (cond
+       ((null root) nil)
+       ((funcall has-ninja root) root)
+       (t
+        (let ((dirs (sort (funcall build-dirs root)
+                          (lambda (a b) (time-less-p (funcall last-built b)
+                                                     (funcall last-built a))))))
+          (file-name-as-directory
+           (if (cdr dirs)
+               (expand-file-name
+                (completing-read "Build directory: "
+                                 (mapcar #'file-name-nondirectory dirs)
+                                 nil t nil nil (file-name-nondirectory (car dirs)))
+                root)
+             (car dirs))))))))
 
   (defun my-compile (&optional ask-dir)
     "Run `compile' in the project's build directory.
