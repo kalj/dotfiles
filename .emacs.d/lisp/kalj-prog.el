@@ -8,9 +8,30 @@
 
 (use-package compile
   :preface
-  (defun my-compile (dir)
-    (interactive "DIn directory ")
-    (let ((default-directory dir))
+  (defun kalj/find-build-dir ()
+    "Return the nearest ninja build directory for the current buffer, or nil.
+Looks in the current directory and its parents for a build.ninja file,
+either in the directory itself or in a build/ subdirectory of it."
+    (let* ((has-ninja (lambda (dir) (file-exists-p (expand-file-name "build.ninja" dir))))
+           (root (locate-dominating-file
+                  default-directory
+                  (lambda (dir)
+                    (or (funcall has-ninja dir)
+                        (funcall has-ninja (expand-file-name "build" dir)))))))
+      (when root
+        (if (funcall has-ninja root)
+            root
+          (file-name-as-directory (expand-file-name "build" root))))))
+
+  (defun my-compile (&optional ask-dir)
+    "Run `compile' in the project's build directory.
+The directory is found with `kalj/find-build-dir'. With a prefix
+argument (C-u C-c K), or when no build directory is found, ask for it.
+A project can set its own `compile-command' in .dir-locals.el."
+    (interactive "P")
+    (let ((default-directory
+           (or (and (not ask-dir) (kalj/find-build-dir))
+               (read-directory-name "Build in directory: "))))
       (call-interactively #'compile)))
   :bind (( "C-c K" . my-compile)
          ( "C-c k" . recompile))
