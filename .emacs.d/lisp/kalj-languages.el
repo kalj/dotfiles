@@ -277,6 +277,36 @@
   (setq save-abbrevs nil)
   :hook (verilog-mode . my-verilog-setup))
 
+;; verilog-ts-mode: Verilog/SystemVerilog with tree-sitter, for more reliable
+;; indentation and highlighting than verilog-mode, which guesses the code's
+;; structure with regexps. It's built on verilog-mode, so AUTOs still work.
+;;
+;; It needs the tree-sitter grammar, installed once per machine with
+;;   M-x verilog-ts-install-grammar   (needs git and a C/C++ compiler)
+;; Until then, Verilog files open in plain verilog-mode as before.
+(use-package verilog-ts-mode
+  :commands verilog-ts-install-grammar
+  :preface
+  (defun kalj/use-verilog-ts-mode ()
+    "Open Verilog files in `verilog-ts-mode' if its grammar is installed."
+    (when (and (fboundp 'treesit-language-available-p)
+               (treesit-language-available-p 'systemverilog))
+      (add-to-list 'major-mode-remap-alist '(verilog-mode . verilog-ts-mode))))
+  :init
+  (kalj/use-verilog-ts-mode)
+  :config
+  ;; Right after installing the grammar, use verilog-ts-mode for files
+  ;; opened from then on, without restarting Emacs.
+  (advice-add 'verilog-ts-install-grammar :after
+              (lambda (&rest _) (kalj/use-verilog-ts-mode)))
+  ;; verilog-ts-mode keeps verilog-mode's "electric" keys: ; inserts a
+  ;; newline, and ; : ` RET re-indent with verilog-mode's own rules. Make
+  ;; them plain keys, so all indenting is done by tree-sitter.
+  (keymap-set verilog-ts-mode-map ";" #'self-insert-command)
+  (keymap-set verilog-ts-mode-map ":" #'self-insert-command)
+  (keymap-set verilog-ts-mode-map "`" #'self-insert-command)
+  (keymap-set verilog-ts-mode-map "RET" #'newline))
+
 ;;-----------------------------------------------------------------------------
 ;; cmake-mode
 ;;-----------------------------------------------------------------------------
