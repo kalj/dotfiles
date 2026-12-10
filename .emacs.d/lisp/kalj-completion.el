@@ -26,6 +26,24 @@
         read-file-name-completion-ignore-case t)
   (fido-vertical-mode 1))
 
+;; The file pattern prompt of vc-git-grep, rgrep and lgrep ("*.cpp *.h") takes
+;; free text and only offers suggestions. fido would take the top suggestion
+;; on RET and refuse spaces when nothing matches, so read the pattern without
+;; fido, with SPC inserting a space. M-p/M-n still bring up history and the
+;; suggested patterns.
+(defun kalj/read-files-without-fido (orig &rest args)
+  (let ((icomplete-mode nil))           ; fido only sets up when this is on
+    (minibuffer-with-setup-hook
+        (lambda ()
+          (let ((map (make-sparse-keymap)))
+            (set-keymap-parent map (current-local-map))
+            (keymap-set map "SPC" #'self-insert-command)
+            (use-local-map map)))
+      (apply orig args))))
+
+(with-eval-after-load 'grep
+  (advice-add 'grep-read-files :around #'kalj/read-files-without-fido))
+
 ;; Replaces ido's virtual buffers: remember recently opened files, and open
 ;; one of them with C-x C-r.
 (use-package recentf
