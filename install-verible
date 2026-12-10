@@ -1,0 +1,68 @@
+#!/bin/sh
+# Install Verible (SystemVerilog language server, formatter and linter) from
+# its GitHub release binaries, since it isn't packaged in Debian.
+#
+#   ./install-verible            latest release
+#   ./install-verible TAG        a given release, e.g. v0.0-4294-gc1d8f5e8
+#
+# Each release is unpacked into ~/.local/opt/verible-TAG, and its programs
+# are linked from ~/.local/bin. Running it again upgrades to the newest
+# release; the old one is left in ~/.local/opt and can be deleted.
+
+set -eu
+
+repo=https://github.com/chipsalliance/verible
+
+case "$(uname -m)" in
+    x86_64)        arch=x86_64 ;;
+    aarch64|arm64) arch=arm64 ;;
+    *) echo "install-verible: no Linux binary for $(uname -m)" >&2; exit 1 ;;
+esac
+
+if [ $# -ge 1 ]; then
+    tag=$1
+else
+    # .../releases/latest redirects to .../releases/tag/TAG
+    url=$(curl -fsSLI -o /dev/null -w '%{url_effective}' "$repo/releases/latest")
+    tag=${url##*/}
+fi
+case "$tag" in
+    v*) ;;
+    *) echo "install-verible: couldn't find the latest release" >&2; exit 1 ;;
+esac
+
+dest=$HOME/.local/opt/verible-$tag
+bindir=$HOME/.local/bin
+
+if [ ! -x "$dest/bin/verible-verilog-ls" ]; then
+    file=verible-$tag-linux-static-$arch.tar.gz
+    tmp=$(mktemp -d)
+    trap 'rm -rf "$tmp"' EXIT
+    echo "Downloading $file"
+    curl -fL --progress-bar -o "$tmp/$file" "$repo/releases/download/$tag/$file"
+    mkdir -p "$tmp/x"
+    tar -xzf "$tmp/$file" -C "$tmp/x"
+    # The archive holds a single top directory with bin/ inside it.
+    if [ -d "$tmp/x/bin" ]; then
+        top=$tmp/x
+    else
+        top=$(find "$tmp/x" -mindepth 1 -maxdepth 1 -type d | head -n 1)
+    fi
+    if [ ! -x "$top/bin/verible-verilog-ls" ]; then
+        echo "install-verible: unexpected archive layout" >&2; exit 1
+    fi
+    mkdir -p "$(dirname "$dest")"
+    rm -rf "$dest"
+    mv "$top" "$dest"
+fi
+
+mkdir -p "$bindir"
+for prog in "$dest"/bin/verible-*; do
+    ln -sf "$prog" "$bindir/$(basename "$prog")"
+done
+
+echo "Verible $tag installed; programs linked from $bindir"
+case ":$PATH:" in
+    *":$bindir:"*) ;;
+    *) echo "Note: $bindir is not on your PATH" ;;
+esac

@@ -307,6 +307,30 @@
   (keymap-set verilog-ts-mode-map "`" #'self-insert-command)
   (keymap-set verilog-ts-mode-map "RET" #'newline))
 
+;; Verible's language server, through eglot: errors and lint warnings while
+;; typing, quick fixes (C-c l a), formatting (M-x eglot-format-buffer) and
+;; go to definition / find references (M-. / M-?).
+;;
+;; Verible isn't packaged in Debian; install it with ~/.dotfiles/install-verible.
+;; On machines without it, Verilog files open without eglot, as before.
+;;
+;; Per project, in the project root:
+;; - verible.filelist: the design files, one per line, for jumping between
+;;   files, e.g.  find . -name '*.sv' -o -name '*.v' > verible.filelist
+;; - .rules.verible_lint: lint rules to turn on or off, e.g.  -line-length
+(with-eval-after-load 'eglot
+  (add-to-list 'eglot-server-programs
+               '((verilog-mode verilog-ts-mode)
+                 . ("verible-verilog-ls" "--rules_config_search"))))
+
+(defun kalj/verilog-eglot-maybe ()
+  "Start eglot in Verilog buffers if Verible's language server is installed."
+  (when (executable-find "verible-verilog-ls")
+    (eglot-ensure)))
+
+;; verilog-ts-mode is derived from verilog-mode, so this hook runs in both.
+(add-hook 'verilog-mode-hook #'kalj/verilog-eglot-maybe)
+
 ;;-----------------------------------------------------------------------------
 ;; cmake-mode
 ;;-----------------------------------------------------------------------------
