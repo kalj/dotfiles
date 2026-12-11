@@ -198,11 +198,15 @@ file. A submodule has a .git file rather than a directory, which
     (setq kalj/apheleia-needs-clang-format t)
     (apheleia-mode 1))
 
+  ;; To never format in a project, put this in its .dir-locals.el:
+  ;;   ((nil . ((apheleia-inhibit . t))))
+  ;; In a single buffer, M-x apheleia-mode turns formatting off and on.
   (defun kalj/apheleia-skip-p ()
     "Non-nil if apheleia should not format this buffer now."
-    (and kalj/apheleia-needs-clang-format
-         (not (and buffer-file-name
-                   (kalj/clang-format-dir buffer-file-name)))))
+    (or (bound-and-true-p apheleia-inhibit)
+        (and kalj/apheleia-needs-clang-format
+             (not (and buffer-file-name
+                       (kalj/clang-format-dir buffer-file-name))))))
 
   (defun kalj/apheleia-formats-p ()
     "Non-nil if saving this buffer runs a formatter."
