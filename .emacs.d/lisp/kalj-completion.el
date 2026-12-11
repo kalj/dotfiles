@@ -21,27 +21,25 @@
 (use-package icomplete
   :ensure nil
   :preface
-  ;; In completion prompts SPC completes a word and does nothing when there's
+  ;; In completion prompts SPC completes a word, and does nothing when there's
   ;; nothing to complete, so a space can't be typed, e.g. "*.cpp *.h" in
-  ;; M-x rgrep. Insert a space instead when completing wouldn't add anything.
-  (defun kalj/minibuffer-can-complete-p ()
-    "Non-nil if completing the minibuffer input would add to it."
-    (let* ((beg (minibuffer-prompt-end))
-           (input (buffer-substring beg (point-max)))
-           (result (completion-try-completion
-                    input minibuffer-completion-table
-                    minibuffer-completion-predicate (- (point) beg))))
-      ;; nil: no match, t: already a complete match, (STRING . POINT):
-      ;; STRING is the input completed as far as possible.
-      (and (consp result) (not (equal (car result) input)))))
-
+  ;; M-x rgrep. Insert a space instead when completing changes nothing.
   (defun kalj/minibuffer-space ()
-    "Complete a word if that adds something, otherwise insert a space."
+    "Complete a word, or insert a space if that changes nothing."
     (interactive)
-    (if (and (not minibuffer-completing-file-name)
-             (kalj/minibuffer-can-complete-p))
-        (minibuffer-complete-word)
-      (self-insert-command 1 ?\s)))
+    (let ((tick (buffer-chars-modified-tick))
+          (pos (point)))
+      ;; File name prompts already insert a space.
+      (unless minibuffer-completing-file-name
+        ;; No "[No match]" or "[Sole completion]" messages, which would
+        ;; pause for a moment.
+        (let ((completion-fail-discreetly t)
+              (completion-show-inline-help nil))
+          (minibuffer-complete-word)))
+      ;; Completing may move point without changing the text; put it back.
+      (when (= tick (buffer-chars-modified-tick))
+        (goto-char pos)
+        (self-insert-command 1 ?\s))))
   :config
   (keymap-set icomplete-fido-mode-map "SPC" #'kalj/minibuffer-space)
   ;; ? shows the candidates in a *Completions* window, which fido already
