@@ -117,7 +117,8 @@ whitespace and stops asking for the rest of this buffer's life."
          (not kalj/trailing-whitespace-declined)
          ;; A formatter run on save (apheleia: clang-format, black) removes
          ;; trailing whitespace anyway, so don't ask in those buffers.
-         (not (bound-and-true-p apheleia-mode))
+         (not (and (fboundp 'kalj/apheleia-formats-p)
+                   (kalj/apheleia-formats-p)))
          (apply #'derived-mode-p kalj/ask-trailing-whitespace-modes))
     (let ((lines (how-many "[ \t]+$" (point-min) (point-max))))
       (when (> lines 0)
