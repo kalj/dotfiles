@@ -20,7 +20,31 @@
 ;; move, C-d opens dired on the current directory, M-j uses the input as typed.
 (use-package icomplete
   :ensure nil
+  :preface
+  ;; In completion prompts SPC completes a word, and does nothing when there's
+  ;; nothing to complete, so a space can't be typed, e.g. "*.cpp *.h" in
+  ;; M-x rgrep. Insert a space instead when completing changes nothing.
+  (defun kalj/minibuffer-space ()
+    "Complete a word, or insert a space if that changes nothing."
+    (interactive)
+    (let ((tick (buffer-chars-modified-tick))
+          (pos (point)))
+      ;; File name prompts already insert a space.
+      (unless minibuffer-completing-file-name
+        ;; No "[No match]" or "[Sole completion]" messages, which would
+        ;; pause for a moment.
+        (let ((completion-fail-discreetly t)
+              (completion-show-inline-help nil))
+          (minibuffer-complete-word)))
+      ;; Completing may move point without changing the text; put it back.
+      (when (= tick (buffer-chars-modified-tick))
+        (goto-char pos)
+        (self-insert-command 1 ?\s))))
   :config
+  (keymap-set icomplete-fido-mode-map "SPC" #'kalj/minibuffer-space)
+  ;; ? shows the candidates in a *Completions* window, which fido already
+  ;; shows in the minibuffer. Type a ? instead.
+  (keymap-set icomplete-fido-mode-map "?" #'self-insert-command)
   ;; Ignore case, as ido-case-fold did
   (setq completion-ignore-case t
         read-file-name-completion-ignore-case t)
