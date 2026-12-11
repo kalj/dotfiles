@@ -170,13 +170,27 @@ shows the output, and never the last window of a frame."
 
 (use-package apheleia
   :preface
+  (defun kalj/clang-format-dir (file)
+    "Directory of the clang-format file for FILE, within FILE's repository.
+Looks in FILE's directory and upwards, but not above the root of its
+git repository, so a submodule doesn't use the parent repository's
+file. A submodule has a .git file rather than a directory, which
+`locate-dominating-file' also finds."
+    (let ((dir (locate-dominating-file
+                file (lambda (dir)
+                       (or (file-exists-p (expand-file-name ".clang-format" dir))
+                           (file-exists-p (expand-file-name "_clang-format" dir))))))
+          (root (locate-dominating-file file ".git")))
+      (and dir
+           (or (null root) (file-in-directory-p dir root))
+           dir)))
+
   (defun kalj/apheleia-if-clang-format ()
     "Format on save, but only in projects that have a clang-format file.
 Without one, clang-format would reformat the whole file in its
 default style, which in someone else's project means huge diffs."
     (when (and buffer-file-name
-               (or (locate-dominating-file buffer-file-name ".clang-format")
-                   (locate-dominating-file buffer-file-name "_clang-format")))
+               (kalj/clang-format-dir buffer-file-name))
       (apheleia-mode 1)))
   :hook (((python-mode python-ts-mode) . apheleia-mode)
          ((c-mode c++-mode c-ts-mode c++-ts-mode) . kalj/apheleia-if-clang-format)))
