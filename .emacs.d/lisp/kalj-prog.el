@@ -170,14 +170,50 @@ shows the output, and never the last window of a frame."
 
 (use-package apheleia
   :preface
+  (defun kalj/clang-format-dir (file)
+    "Directory of the clang-format file for FILE, within FILE's repository.
+Looks in FILE's directory and upwards, but not above the root of its
+git repository, so a submodule doesn't use the parent repository's
+file. A submodule has a .git file rather than a directory, which
+`locate-dominating-file' also finds."
+    (let ((dir (locate-dominating-file
+                file (lambda (dir)
+                       (or (file-exists-p (expand-file-name ".clang-format" dir))
+                           (file-exists-p (expand-file-name "_clang-format" dir))))))
+          (root (locate-dominating-file file ".git")))
+      (and dir
+           (or (null root) (file-in-directory-p dir root))
+           dir)))
+
+  ;; Format C/C++ on save only when the file's repository has a clang-format
+  ;; file. Without one, clang-format would reformat the whole file in its
+  ;; default style, which in someone else's project means huge diffs.
+  ;; apheleia-mode is on in all C/C++ buffers, and the check is made on each
+  ;; save, so adding or removing a .clang-format takes effect right away.
+  (defvar-local kalj/apheleia-needs-clang-format nil
+    "Non-nil if this buffer is formatted only when it has a clang-format file.")
+
   (defun kalj/apheleia-if-clang-format ()
-    "Format on save, but only in projects that have a clang-format file.
-Without one, clang-format would reformat the whole file in its
-default style, which in someone else's project means huge diffs."
-    (when (and buffer-file-name
-               (or (locate-dominating-file buffer-file-name ".clang-format")
-                   (locate-dominating-file buffer-file-name "_clang-format")))
-      (apheleia-mode 1)))
+    "Format on save, but only while there is a clang-format file."
+    (setq kalj/apheleia-needs-clang-format t)
+    (apheleia-mode 1))
+
+  ;; To never format in a project, put this in its .dir-locals.el:
+  ;;   ((nil . ((apheleia-inhibit . t))))
+  ;; In a single buffer, M-x apheleia-mode turns formatting off and on.
+  (defun kalj/apheleia-skip-p ()
+    "Non-nil if apheleia should not format this buffer now."
+    (or (bound-and-true-p apheleia-inhibit)
+        (and kalj/apheleia-needs-clang-format
+             (not (and buffer-file-name
+                       (kalj/clang-format-dir buffer-file-name))))))
+
+  (defun kalj/apheleia-formats-p ()
+    "Non-nil if saving this buffer runs a formatter."
+    (and (bound-and-true-p apheleia-mode)
+         (not (kalj/apheleia-skip-p))))
+  :config
+  (add-hook 'apheleia-skip-functions #'kalj/apheleia-skip-p)
   :hook (((python-mode python-ts-mode) . apheleia-mode)
          ((c-mode c++-mode c-ts-mode c++-ts-mode) . kalj/apheleia-if-clang-format)))
 
