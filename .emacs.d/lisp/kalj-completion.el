@@ -21,6 +21,13 @@
 (use-package icomplete
   :ensure nil
   :config
+  ;; In completion prompts SPC completes a word, and does nothing when there's
+  ;; nothing to complete, so a space can't be typed, e.g. "*.cpp *.h" in
+  ;; M-x rgrep. Make it a plain space; TAB still completes. ? shows the
+  ;; candidates in a *Completions* window, which fido already shows in the
+  ;; minibuffer, so make it a plain ? too.
+  (keymap-set icomplete-fido-mode-map "SPC" #'self-insert-command)
+  (keymap-set icomplete-fido-mode-map "?" #'self-insert-command)
   ;; Ignore case, as ido-case-fold did
   (setq completion-ignore-case t
         read-file-name-completion-ignore-case t)
