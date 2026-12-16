@@ -8,13 +8,13 @@
 
 (use-package compile
   :preface
-  (defun kalj/find-build-dirs ()
-    "Return the ninja build directories for the current buffer, newest first.
-Looks in the current directory and its parents for the nearest
-directory that has a build.ninja file itself, or has subdirectories
-with one whose names start with \"build\" (build/, build-debug/,
-build_release/, ...), and returns those directories. The most
-recently built one comes first."
+  (defun kalj/find-build-dir ()
+    "Return the nearest ninja build directory for the current buffer, or nil.
+Looks in the current directory and its parents for a build.ninja file,
+either in the directory itself or in a subdirectory whose name starts
+with \"build\" (build/, build-debug/, build_release/, ...). Ask which
+of those subdirectories to use, even if there is only one; the most
+recently built one is offered first."
     (let* ((has-ninja
             (lambda (dir) (file-exists-p (expand-file-name "build.ninja" dir))))
            (build-dirs
@@ -30,45 +30,29 @@ recently built one comes first."
                   default-directory
                   (lambda (dir)
                     (or (funcall has-ninja dir) (funcall build-dirs dir))))))
-      (when root
-        (sort (mapcar #'file-name-as-directory
-                      (append (and (funcall has-ninja root) (list root))
-                              (funcall build-dirs root)))
-              (lambda (a b) (time-less-p (funcall last-built b)
-                                         (funcall last-built a)))))))
-
-  (defun kalj/read-build-dir ()
-    "Ask for the build directory, suggesting the ones found.
-RET takes the most recently built one; another directory can be typed
-instead (M-j to use exactly what was typed)."
-    (let ((dirs (mapcar #'abbreviate-file-name (kalj/find-build-dirs))))
-      (if (null dirs)
-          (read-directory-name "Build in directory: ")
-        (let ((dir (completing-read
-                    "Build in directory: "
-                    ;; Keep the newest-first order instead of fido's sorting
-                    (lambda (string pred action)
-                      (if (eq action 'metadata)
-                          '(metadata (display-sort-function . identity)
-                                     (cycle-sort-function . identity))
-                        (complete-with-action action dirs string pred)))
-                    nil nil nil nil (car dirs))))
-          (setq dir (expand-file-name dir))
-          (unless (file-directory-p dir)
-            (user-error "No such directory: %s" dir))
-          (file-name-as-directory dir)))))
+      (cond
+       ((null root) nil)
+       ((funcall has-ninja root) root)
+       (t
+        (let ((dirs (sort (funcall build-dirs root)
+                          (lambda (a b) (time-less-p (funcall last-built b)
+                                                     (funcall last-built a))))))
+          (file-name-as-directory
+           (expand-file-name
+            (completing-read "Build directory: "
+                             (mapcar #'file-name-nondirectory dirs)
+                             nil t nil nil (file-name-nondirectory (car dirs)))
+            root)))))))
 
   (defun my-compile (&optional ask-dir)
     "Run `compile' in the project's build directory.
-Asks for the directory, suggesting the build directories found by
-`kalj/find-build-dirs'. With a prefix argument (C-u C-c K), ask with
-plain directory completion instead. A project can set its own
-`compile-command' in .dir-locals.el."
+The directory is found with `kalj/find-build-dir'. With a prefix
+argument (C-u C-c K), or when no build directory is found, ask for it.
+A project can set its own `compile-command' in .dir-locals.el."
     (interactive "P")
     (let ((default-directory
-           (if ask-dir
-               (read-directory-name "Build in directory: ")
-             (kalj/read-build-dir))))
+           (or (and (not ask-dir) (kalj/find-build-dir))
+               (read-directory-name "Build in directory: "))))
       (call-interactively #'compile)))
   :bind (( "C-c K" . my-compile)
          ( "C-c k" . recompile))
