@@ -216,6 +216,32 @@ file. A submodule has a .git file rather than a directory, which
          ((c-mode c++-mode c-ts-mode c++-ts-mode) . kalj/apheleia-if-clang-format)))
 
 ;;-----------------------------------------------------------------------------
+;; git grep with file patterns: M-s G (M-s g is consult's live git grep)
+;;-----------------------------------------------------------------------------
+
+(use-package vc-git
+  :ensure nil
+  :preface
+  (defun kalj/vc-git-grep (arg)
+    "Run `vc-git-grep', asking for a regexp, file pattern and directory.
+With \\[universal-argument], also search the repository's submodules
+\(git grep --recurse-submodules).
+With \\[universal-argument] \\[universal-argument], edit the full git grep command before
+running it."
+    (interactive "P")
+    (require 'vc-git)
+    ;; Bind the global variable, not a lexical one of the same name
+    (defvar vc-git-grep-template)
+    (let ((vc-git-grep-template
+           (if (equal arg '(4))
+               (replace-regexp-in-string "\\<grep\\>" "grep --recurse-submodules"
+                                         vc-git-grep-template t t)
+             vc-git-grep-template))
+          (current-prefix-arg (and (equal arg '(16)) '(4))))
+      (call-interactively #'vc-git-grep)))
+  :bind ("M-s G" . kalj/vc-git-grep))
+
+;;-----------------------------------------------------------------------------
 ;; writable grep buffers
 ;;-----------------------------------------------------------------------------
 
