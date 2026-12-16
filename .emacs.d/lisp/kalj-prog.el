@@ -12,8 +12,8 @@
     "Return the nearest ninja build directory for the current buffer, or nil.
 Looks in the current directory and its parents for a build.ninja file,
 either in the directory itself or in a subdirectory whose name starts
-with \"build\" (build/, build-debug/, build_release/, ...). If there
-are several such subdirectories, ask which one to use; the most
+with \"build\" (build/, build-debug/, build_release/, ...). Ask which
+of those subdirectories to use, even if there is only one; the most
 recently built one is offered first."
     (let* ((has-ninja
             (lambda (dir) (file-exists-p (expand-file-name "build.ninja" dir))))
@@ -38,13 +38,11 @@ recently built one is offered first."
                           (lambda (a b) (time-less-p (funcall last-built b)
                                                      (funcall last-built a))))))
           (file-name-as-directory
-           (if (cdr dirs)
-               (expand-file-name
-                (completing-read "Build directory: "
-                                 (mapcar #'file-name-nondirectory dirs)
-                                 nil t nil nil (file-name-nondirectory (car dirs)))
-                root)
-             (car dirs))))))))
+           (expand-file-name
+            (completing-read "Build directory: "
+                             (mapcar #'file-name-nondirectory dirs)
+                             nil t nil nil (file-name-nondirectory (car dirs)))
+            root)))))))
 
   (defun my-compile (&optional ask-dir)
     "Run `compile' in the project's build directory.
